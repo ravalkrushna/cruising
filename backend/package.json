@@ -1,0 +1,11 @@
+{
+  "name": "cruising-host",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "deploy": "cd ../frontend && bun run build && cd ../backend && wrangler deploy"
+  },
+  "devDependencies": {
+    "wrangler": "^4.177.0"
+  }
+}

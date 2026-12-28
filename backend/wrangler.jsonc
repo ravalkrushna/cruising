@@ -1,0 +1,7 @@
+{
+  // One free Worker that serves the built game and nothing else: there is no code here, and nothing is stored about anybody.
+  "name": "cruising",
+  "compatibility_date": "2026-12-01",
+  "assets": { "directory": "../frontend/dist" },
+  "send_metrics": false
+}

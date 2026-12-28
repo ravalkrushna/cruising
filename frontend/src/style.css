@@ -1,0 +1,570 @@
+@import '@fontsource/saira-extra-condensed/latin-700.css';
+@import '@fontsource/barlow/latin-400.css';
+@import '@fontsource/barlow/latin-600.css';
+
+:root {
+  color-scheme: dark;
+  --night: #080a0f;
+  --coal: #11141c;
+  --moon: #f4f5f7;
+  --dim: #9298a5;
+  --soft: #c9cdd6; /* small print on top of the road, where --dim is lost */
+  --gate: #7dffd8; /* the checkpoints' own light, only in the race */
+  --tail: #e53935;
+  --nitro: #2f9bff;
+  --perfect: #b45cff;
+  --star: #ffc93c;
+  --display: 'Saira Extra Condensed', 'Arial Narrow', sans-serif;
+  --ease: cubic-bezier(0.2, 0.75, 0.1, 1);
+  --pad-x: max(clamp(18px, 4vw, 56px), env(safe-area-inset-left), env(safe-area-inset-right));
+  --pad-y: max(clamp(16px, 3.4vw, 44px), env(safe-area-inset-bottom));
+  --top: max(clamp(14px, 2.4vw, 30px), env(safe-area-inset-top));
+  --clock: calc(clamp(60px, 7.6vw, 104px) * 0.85); /* height of the race's clock */
+  --say: max(21%, calc(var(--top) + var(--clock) + 50px)); /* where the road's own words begin, clear of the clock: a cheer, then what is going on, then advice */
+  --key: clamp(72px, min(21vw, 27dvh), 104px); /* height of the thumbs' buttons, less on a phone held sideways */
+}
+
+* { box-sizing: border-box; margin: 0; }
+/* index.html hides the page until these styles are here. */
+html body { visibility: visible; }
+html { background: var(--night); }
+body {
+  min-height: 100dvh;
+  background: var(--night);
+  color: var(--moon);
+  font: 400 17px/1.4 'Barlow', system-ui, sans-serif;
+  -webkit-user-select: none;
+  user-select: none;
+  -webkit-tap-highlight-color: transparent;
+  overscroll-behavior: none;
+}
+#view { position: fixed; inset: 0; width: 100%; height: 100%; display: block; touch-action: none; }
+#fade { position: fixed; inset: 0; background: #000; opacity: 0; pointer-events: none; transition: opacity 0.32s; }
+.dark #fade, [data-state='loading'] #fade { opacity: 1; }
+.dark #landing { opacity: 0; transition: opacity 0.32s; }
+svg { fill: none; stroke: currentColor; stroke-linecap: round; stroke-linejoin: round; }
+#say { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }
+
+button { font: inherit; color: inherit; background: none; border: 0; cursor: pointer; touch-action: manipulation; }
+a { color: inherit; }
+:is(button, a):focus-visible { outline: 2px solid var(--moon); outline-offset: 5px; }
+/* A leaning plate, as on the badge. Hover sweeps a white one across it. */
+.main {
+  position: relative;
+  isolation: isolate;
+  display: inline-grid;
+  place-items: center;
+  min-height: 58px;
+  padding: 0 38px;
+  color: #fff;
+  font: 700 23px/1 var(--display);
+  letter-spacing: 0.035em;
+  text-transform: uppercase;
+  text-decoration: none;
+  white-space: nowrap;
+  transition: color 0.25s;
+}
+.main::before {
+  content: '';
+  position: absolute;
+  inset: 0;
+  z-index: -1;
+  transform: skewX(-14deg);
+  background: linear-gradient(var(--moon), var(--moon)) 0 0 / 0 100% no-repeat var(--tail);
+  transition: background-size 0.5s var(--ease);
+}
+.main.ghost::before { background-color: transparent; box-shadow: inset 0 0 0 1.5px rgb(244 245 247 / 0.5); }
+.main:hover { color: var(--night); }
+.main:hover::before { background-size: 100% 100%; }
+.main:active::before { inset: 2px; }
+.main:focus-visible { outline: 0; }
+.main:focus-visible::before { outline: 2px solid var(--moon); outline-offset: 4px; } /* leans with the plate */
+.plain { display: inline-grid; place-items: center; min-height: 48px; padding: 0 20px; font-size: 18px; color: var(--dim); text-decoration: none; }
+.plain:hover { color: var(--moon); }
+.plain[hidden] { display: none; }
+.actions { display: flex; flex-wrap: wrap; gap: 14px 22px; }
+/* One of a few, all in sight: the leaning plates again, the one in force lined in red. */
+.choice { display: flex; align-items: center; }
+.choice[hidden] { display: none; }
+.choice button { position: relative; min-width: 74px; min-height: 44px; margin-left: 10px; padding: 0 12px; color: var(--soft); font-size: 17px; white-space: nowrap; }
+.choice button::before { content: ''; position: absolute; inset: 3px 0; transform: skewX(-14deg); box-shadow: inset 0 0 0 1.5px rgb(244 245 247 / 0.28); transition: box-shadow 0.25s; }
+.choice button:hover { color: var(--moon); }
+.choice button:hover::before { box-shadow: inset 0 0 0 1.5px rgb(244 245 247 / 0.6); }
+.choice button[aria-pressed=true] { color: var(--moon); }
+.choice button[aria-pressed=true]::before { box-shadow: inset 0 0 0 1.5px var(--moon), inset 0 -4px 0 var(--tail); }
+/* Beside each other as long as they fit, never one plate to a row. */
+.screens .actions .main { width: auto; flex: 0 1 auto; }
+@media (max-width: 760px) and (min-height: 521px) { .screens .actions .main { flex-grow: 1; } }
+/* The tallest of the screens: its fade is shorter, or the last setting falls off a small phone. */
+.screens .paused { padding-top: 90px; }
+/* The pause menu's settings, in columns: what it is, then what it can be. */
+.options { display: grid; grid-template-columns: repeat(2, max-content); gap: 4px 48px; margin-top: 30px; }
+@media (max-width: 900px) and (min-height: 521px) { .options { grid-template-columns: 100%; } }
+.options .choice > span { width: 124px; color: var(--soft); }
+
+/* In-race screens: anchored bottom-left so the road stays in view. */
+.screens { position: fixed; inset: 0; pointer-events: none; z-index: 2; }
+.screens section {
+  position: absolute;
+  left: 0;
+  right: 0;
+  bottom: 0;
+  max-height: 100dvh;
+  overflow-y: auto;
+  padding: 160px var(--pad-x) var(--pad-y);
+  background: linear-gradient(to top, rgb(8 10 15 / 0.92), rgb(8 10 15 / 0.72) 60%, transparent);
+  opacity: 0;
+  visibility: hidden;
+  transition: opacity 0.45s, visibility 0s 0.45s;
+}
+[data-state='finished'] .finished, [data-state='over'] .over, .is-paused .paused {
+  opacity: 1;
+  visibility: visible;
+  pointer-events: auto;
+  transition-delay: 0s; /* visible at once, or its button can't take focus */
+}
+.is-paused .paused { transition: none; }
+.is-paused :is(.hud, #pause, #view-turn, #keys, #track, #turn, #hello) { visibility: hidden; }
+.paused h2 { margin-bottom: 22px; }
+#sofar:empty { display: none; }
+#sofar { font-variant-numeric: tabular-nums; }
+h1, h2, h3 { font-family: var(--display); font-weight: 700; }
+.screens h2 { font-size: clamp(72px, 11vw, 150px); line-height: 0.9; letter-spacing: -0.01em; text-transform: uppercase; }
+.screens p { font-size: clamp(18px, 1.6vw, 22px); max-width: 48ch; margin-bottom: 20px; text-wrap: pretty; }
+#best, #short, #sofar { color: var(--soft); }
+/* The card at the end of a race: three stars with what each is for, then the best of the run. */
+#stars { display: flex; flex-wrap: wrap; gap: 6px 30px; padding: 0; margin: 14px 0 20px; list-style: none; font-size: clamp(17px, 1.5vw, 21px); }
+#stars li { display: flex; align-items: center; gap: 11px; color: var(--soft); }
+#stars svg { width: 34px; stroke-width: 1.4; }
+#stars :is(.won, .had) { color: var(--moon); }
+#stars .won svg { fill: var(--star); stroke: var(--star); }
+#stars .had svg { stroke: var(--star); }
+@media (prefers-reduced-motion: no-preference) { [data-state='finished'] #stars .won svg { animation: win 0.6s calc(0.6s + var(--i) * 0.38s) var(--ease) backwards; } }
+@keyframes win { 0% { scale: 3; opacity: 0; rotate: -40deg; } 60% { scale: 0.9; opacity: 1; } 100% { scale: 1; rotate: 0deg; } }
+#card { display: flex; flex-wrap: wrap; gap: 12px clamp(20px, 3vw, 44px); margin-bottom: 18px; }
+#card dt { color: var(--soft); font-size: 16px; }
+#card dd { margin: 0; font: 700 clamp(26px, 2.7vw, 40px)/1.05 var(--display); font-variant-numeric: tabular-nums; }
+/* On a wide screen the words stand on the left and the ride on the right, in the clear. */
+@media (min-aspect-ratio: 6/5) { .screens section { background: linear-gradient(74deg, rgb(8 10 15 / 0.94), rgb(8 10 15 / 0.7) 36%, transparent 64%); mask-image: linear-gradient(transparent, #000 var(--fade, 150px)); } }
+/* The settings reach further across than any other words here, so the foot of the picture goes dark for them as well. */
+@media (min-aspect-ratio: 6/5) { .screens .paused { background: linear-gradient(to top, rgb(8 10 15 / 0.9), rgb(8 10 15 / 0.6) 45%, transparent 85%), linear-gradient(74deg, rgb(8 10 15 / 0.7), transparent 56%); } }
+@media (min-height: 700px) and (min-aspect-ratio: 6/5) { #stars { flex-direction: column; } } /* a list to tick off, where there is height for one */
+#short { margin-top: 8px; }
+
+.hud { opacity: 0; transition: opacity 0.4s; pointer-events: none; }
+[data-state='countdown'] .hud, [data-state='race'] .hud { opacity: 1; }
+.clock {
+  position: fixed;
+  top: var(--top);
+  left: 50%;
+  translate: -50% 0;
+  font-size: clamp(60px, 7.6vw, 104px);
+  font-family: var(--display);
+  font-weight: 700;
+  line-height: 0.85;
+  text-shadow: 0 2px 22px rgb(0 0 0 / 0.55);
+  font-variant-numeric: tabular-nums;
+}
+#time { display: inline-block; min-width: 1.75em; text-align: center; transition: color 0.2s; }
+.low #time { color: var(--tail); animation: beat 1s infinite; }
+@keyframes beat { 0% { scale: 1.09; } 45%, 100% { scale: 1; } }
+#next-gate { display: block; width: max-content; margin: 8px auto 0; padding: 5px 12px 6px; border-radius: 8px; background: rgb(8 10 15 / 0.44); font: 600 clamp(18px, 1.6vw, 22px)/1 'Barlow', sans-serif; text-align: center; color: var(--gate); }
+/* Your place, in the corner the eye goes to. Gold while you lead. */
+#place { position: fixed; left: var(--pad-x); top: var(--top); display: flex; align-items: baseline; gap: 0.16em; font: 700 clamp(52px, 6vw, 84px)/0.85 var(--display); text-shadow: 0 2px 22px rgb(0 0 0 / 0.55); }
+#place b { font-weight: inherit; transform-origin: 0 100%; transition: color 0.3s; }
+#place span { font: 600 clamp(17px, 1.6vw, 22px)/1 'Barlow', sans-serif; }
+#place.first b { color: var(--star); }
+#place.go b { animation: gain 0.6s var(--ease); }
+@keyframes gain { from { scale: 1.45; } }
+@media (prefers-reduced-motion: reduce) { #place.go b { animation: none; } }
+#bonus {
+  position: absolute;
+  left: 100%;
+  top: 0.12em;
+  margin-left: 0.16em;
+  font-size: 0.62em;
+  color: var(--gate);
+  opacity: 0;
+}
+#bonus.go { animation: bonus 1.5s cubic-bezier(0.2, 0.9, 0.3, 1); }
+@keyframes bonus { 0% { opacity: 0; translate: 46px 0; scale: 1.5; } 18% { opacity: 1; translate: 0 0; scale: 1; } 70% { opacity: 1; translate: 0 0; } 100% { opacity: 0; translate: -26px 0; } }
+/* The dial: speed, gear and revs as one block, all of it to the same edge. The rev counter is a row of leaning lamps up to the red line. */
+.speed {
+  position: fixed;
+  right: var(--pad-x);
+  bottom: var(--pad-y);
+  display: grid;
+  grid: 'kmh gear' auto 'kmh unit' auto 'revs revs' auto / 1fr auto;
+  align-items: end;
+  column-gap: 0.12em;
+  width: max(2.05em, 176px);
+  font: 700 clamp(64px, 8vw, 116px)/0.8 var(--display);
+  font-variant-numeric: tabular-nums;
+  text-shadow: 0 2px 22px rgb(0 0 0 / 0.55);
+}
+#kmh { grid-area: kmh; text-align: right; }
+#gear { grid-area: gear; align-self: start; font-size: 0.5em; font-weight: inherit; line-height: 0.8; }
+.speed small { grid-area: unit; font: 600 17px/1 'Barlow', sans-serif; color: var(--soft); }
+#revs { grid-area: revs; height: 13px; margin: 16px 3px 0; transform: skewX(-25deg); background: linear-gradient(90deg, currentColor, currentColor) 0 0 / calc(var(--revs, 0) * 100%) 100% no-repeat, linear-gradient(90deg, rgb(244 245 247 / 0.24) 87.5%, rgb(229 57 53 / 0.7) 87.5%); --lamp: calc(100% / 16); -webkit-mask: repeating-linear-gradient(90deg, #000 0 calc(var(--lamp) - 3px), transparent 0 var(--lamp)); mask: repeating-linear-gradient(90deg, #000 0 calc(var(--lamp) - 3px), transparent 0 var(--lamp)); }
+#revs.red { color: var(--tail); }
+/* Endless drive: no clock and no map, only how long you have been out and how far. Mirrors the speed across the screen. */
+.trip { display: none; position: fixed; left: var(--pad-x); bottom: var(--pad-y); font: 700 clamp(48px, 5.4vw, 80px) / 0.8 var(--display); font-variant-numeric: tabular-nums; text-shadow: 0 2px 22px rgb(0 0 0 / 0.55); }
+.trip small { display: block; margin-top: 16px; font: 400 20px/1 'Barlow', sans-serif; color: #c9cdd6; }
+[data-mode='endless'] .trip { display: block; }
+[data-mode='endless'] :is(.clock, #place, #map) { display: none; }
+#map { position: fixed; left: var(--pad-x); bottom: var(--pad-y); height: min(46dvh, 420px); box-sizing: content-box; padding: 14px; margin: -14px; overflow: visible; filter: drop-shadow(0 1px 6px rgb(0 0 0 / 0.6)); } /* the padding is for Safari, which cuts a filtered picture off at its box */
+#map path { vector-effect: non-scaling-stroke; } /* so widths are pixels on screen */
+/* A dark edge under the line, or a lit shop window swallows it. */
+#map .casing { stroke: rgb(8 10 15 / 0.72); stroke-width: 14px; }
+#map .road { stroke: #8b909c; stroke-width: 5px; }
+#map .done { stroke: var(--moon); stroke-width: 5px; }
+#map .gates path { stroke: var(--gate); stroke-width: 9px; }
+#map .gates .passed { stroke: var(--moon); stroke-width: 5px; }
+#map .gates .line { stroke: var(--moon); stroke-width: 13px; }
+#map .rivals path { stroke-width: 11px; }
+#map .rivals .ghost { stroke: #bfe6ff; opacity: 0.7; }
+#map .me path { stroke: #fff; stroke-width: 18px; }
+#map .me path + path { stroke: var(--tail); stroke-width: 11px; }
+
+#count { position: fixed; inset: 0 0 22%; display: grid; place-items: center; font: 700 clamp(130px, 24vw, 300px) / 1 var(--display); text-transform: uppercase; pointer-events: none; opacity: 0; text-shadow: 0 0 60px rgb(0 0 0 / 0.5); }
+#count.go { animation: count 0.62s ease-out; }
+@keyframes count { 0% { opacity: 0; scale: 1.5; } 25% { opacity: 1; scale: 1; } 70% { opacity: 1; } 100% { opacity: 0; scale: 0.94; } }
+
+.corner { position: fixed; top: var(--top); right: var(--pad-x); display: flex; gap: 4px; z-index: 3; }
+.corner button { width: 48px; height: 48px; padding: 11px; border-radius: 50%; opacity: 0.75; }
+.corner button:hover { opacity: 1; background: rgb(244 245 247 / 0.12); }
+.corner svg { width: 100%; stroke-width: 1.9; display: block; }
+#sound .off, #sound[aria-pressed='true'] .waves, #music .off { display: none; }
+#sound[aria-pressed='true'] .off, #music.is-off .off { display: block; }
+[data-state='landing'] #music, [data-state='landing'] #track { display: none; }
+#track { position: fixed; top: calc(var(--top) + 54px); right: calc(var(--pad-x) + 12px); margin: 0; text-align: right; opacity: 0; pointer-events: none; z-index: 3; }
+#track b, #track span { display: block; }
+#track span { opacity: 0.7; font-size: 0.875rem; }
+#track.go { animation: track 5s both; }
+.touch:is([data-state='countdown'], [data-state='race']) #track { inset: auto auto calc(var(--pad-y) + var(--key) + 14px) var(--pad-x); text-align: left; } /* above the steering: the top is full */
+@keyframes track { 0% { opacity: 0; transform: translateY(-6px); } 8%, 80% { opacity: 1; transform: none; } 100% { opacity: 0; } }
+:is(#pause, #view-turn) { display: none; }
+[data-state='race'] :is(#pause, #view-turn) { display: block; }
+
+#touch { display: none; }
+.touch #keys { display: none; }
+.touch .main:focus-visible { outline: 0; }
+.touch[data-state='race'] #touch, .touch[data-state='countdown'] #touch {
+  position: fixed;
+  inset: auto 0 0;
+  padding: 0 var(--pad-x) var(--pad-y);
+  display: flex;
+  justify-content: space-between;
+  align-items: end;
+  gap: 12px;
+  touch-action: none;
+}
+.is-paused #touch { visibility: hidden; }
+.pad { display: flex; gap: 10px; }
+#touch button {
+  width: clamp(58px, 17vw, 96px);
+  height: var(--key);
+  border-radius: 12px;
+  background: rgb(17 20 28 / 0.46);
+  box-shadow: inset 0 0 0 1.5px rgb(244 245 247 / 0.4);
+  font-size: 21px;
+  font-weight: 600;
+  touch-action: none;
+}
+#touch svg { width: 46px; stroke-width: 2.2; vertical-align: middle; }
+#touch .held { background: rgb(244 245 247 / 0.42); }
+#touch .go { background: rgb(38 214 150 / 0.34); }
+#touch :is([data-control='reverse'], .go), .parked #touch :is([data-control='drift'], .nitro) { display: none; }
+.parked #touch :is([data-control='reverse'], .go) { display: block; }
+#touch [data-control='reverse'] { font-size: clamp(13px, 4vw, 17px); padding: 0; }
+#touch .nitro { background: rgb(47 155 255 / 0.4); }
+#touch .nitro.held { background: rgb(47 155 255 / 0.85); }
+#touch span { line-height: 1.15; }
+#touch small { display: block; font-size: 0.72em; line-height: 1.15; }
+.parked #touch [data-control='brake'] { visibility: hidden; } /* it holds by itself */
+/* The button a tip is about. */
+[data-hint='nitro'] #touch .nitro, [data-hint='drift'] #touch [data-control='drift'], [data-hint='brake'] #touch [data-control='brake'] { animation: hint 0.5s ease-in-out infinite alternate; }
+@keyframes hint { to { box-shadow: inset 0 0 0 3px #fff, 0 0 26px rgb(255 255 255 / 0.55); } }
+#touch [data-control='brake'] { align-self: end; height: calc(var(--key) * 0.74); font-size: 17px; }
+/* On a phone the dial goes to the top left, the nitro right under it, and your place under the clock. */
+.touch { --dial-wide: clamp(104px, 28vw, 150px); --dial: calc(clamp(44px, 7vw, 64px) * 0.8 + 18px); }
+.touch #nitro { left: calc(var(--pad-x) + 3px); bottom: auto; top: calc(var(--top) + var(--dial) + 9px); width: calc(var(--dial-wide) - 6px); height: 11px; transform: skewX(-25deg); }
+.touch #nitro::after { display: none; }
+.touch #next-gate { display: none; }
+.touch #place { left: 50%; top: calc(var(--top) + var(--clock) + 10px); translate: -50% 0; font-size: 34px; }
+.touch #place span { font-size: 17px; }
+.touch #lean { bottom: calc(var(--pad-y) + var(--key) + 14px); }
+.touch { --say: max(30%, calc(var(--top) + var(--clock) + 46px)); } /* never over your place, under the clock */
+.touch .speed { top: var(--top); bottom: auto; left: var(--pad-x); right: auto; width: var(--dial-wide); grid-template-columns: auto 1fr; font-size: clamp(44px, 7vw, 64px); }
+.touch .speed small { font-size: 14px; }
+.touch #revs { height: 8px; margin-top: 10px; }
+.touch .trip { left: auto; right: calc(var(--pad-x) + 6px); bottom: auto; top: calc(var(--top) + 66px); text-align: right; font-size: clamp(40px, 6vw, 56px); }
+.touch .trip small { margin-top: 10px; font-size: 17px; }
+.touch #map { left: auto; right: calc(var(--pad-x) + 6px); bottom: auto; top: calc(var(--top) + 66px); height: 24dvh; }
+.touch #map :is(.road, .done) { stroke-width: 3px; } /* a third of the height, so thinner and with smaller dots */
+.touch #map .casing { stroke-width: 9px; }
+.touch #map .gates path { stroke-width: 5px; }
+.touch #map .gates .line { stroke-width: 9px; }
+.touch #map .rivals path { stroke-width: 8px; }
+.touch #map .me path { stroke-width: 14px; }
+.touch #map .me path + path { stroke-width: 8px; }
+
+/* On phones the brake goes above the drift: upright there is no room beside it, and sideways it would cover the ride. */
+@media (max-width: 480px), (max-height: 520px) {
+  #touch .pad:last-child { display: grid; grid-template-columns: auto auto; }
+  #touch [data-control='brake'] { height: 48px; }
+  #touch :is([data-control='drift'], [data-control='nitro'], [data-control='reverse'], .go) { grid-row: 2; }
+}
+/* Steering by tilt: the arrows go, the brake takes their place under the left thumb, and between the thumbs a line stays
+   level with the world while the phone turns around it. */
+.tilt #touch .pad:first-child, .touch.tilt #lean { display: none; }
+.tilt #touch .pad:last-child { display: flex; margin-left: auto; }
+.tilt #touch [data-control='brake'] { position: absolute; left: var(--pad-x); bottom: var(--pad-y); width: calc(clamp(58px, 17vw, 96px) * 1.4); height: var(--key); font-size: inherit; }
+#tilt { --thumb: clamp(58px, 17vw, 96px); display: none; position: fixed; inset: auto calc(var(--pad-x) + var(--thumb) * 2 + 10px) calc(var(--pad-y) + var(--key) / 2) calc(var(--pad-x) + var(--thumb) * 1.4); width: clamp(44px, 14vw, 96px); margin: 0 auto; pointer-events: none; } /* in the gap between Brake and Drift */
+.tilt:is([data-state='countdown'], [data-state='race']):not(.is-paused) #tilt { display: block; }
+#tilt::before { content: ''; position: absolute; inset: -1px -12px; border: solid rgb(244 245 247 / 0.55); border-width: 0 8px; } /* full of the phone's own level */
+#tilt i { display: block; height: 3px; border-radius: 2px; background: var(--moon); box-shadow: 0 0 10px rgb(0 0 0 / 0.6); transform: rotate(var(--tilt, 0deg)); }
+#tilt i::after { content: ''; position: absolute; left: 50%; top: 50%; width: 9px; height: 9px; margin: -4.5px; border-radius: 50%; background: inherit; }
+#tilt.full i { background: var(--nitro); box-shadow: 0 0 14px var(--nitro); }
+#tilt p { position: fixed; right: var(--pad-x); bottom: calc(var(--pad-y) + var(--key) + 14px); display: flex; align-items: center; gap: 10px; margin: 0; white-space: nowrap; font-size: 19px; font-weight: 600; text-shadow: 0 1px 10px #000; opacity: 0; transition: opacity 0.5s; }
+.show-keys #tilt p { opacity: 1; }
+#tilt svg { width: 38px; stroke-width: 1.8; animation: rock 1.8s ease-in-out infinite alternate; }
+@keyframes rock { from { rotate: -20deg; } to { rotate: 20deg; } }
+@media (prefers-reduced-motion: reduce) { #tilt svg { animation: none; } }
+
+@media (max-width: 480px) {
+  .touch { --say: max(30%, calc(var(--top) + 134px)); }
+  #bonus { left: 50%; top: 100%; margin: 0; transform: translateX(-50%); } /* beside the clock it would reach the pause button */
+  [data-state='race'][data-mode='timed']:not(.is-paused) :is(#music, #sound) { display: none; } /* more than two buttons would reach the clock; pausing brings them back */
+  .touch #track { max-width: 44vw; } /* the brake is beside it */
+  #touch button { width: 18vw; }
+  .touch[data-ride='bike'] #lean { display: none; }
+  .screens .actions { gap: 8px 16px; }
+  .screens .main { min-height: 52px; padding: 0 16px; font-size: 21px; } /* two to a row, or the words climb over the ride */
+  .screens h2 { font-size: 64px; }
+  .screens p { margin-bottom: 14px; }
+  #stars { gap: 2px 22px; margin: 8px 0 12px; }
+  #stars svg { width: 28px; }
+  #card { margin-bottom: 12px; }
+  .options { margin-top: 18px; }
+  .options .choice > span { width: 104px; }
+  .choice button { min-width: 62px; margin-left: 8px; padding: 0 8px; }
+}
+@media (max-height: 520px) {
+  .screens section { --fade: 54px; padding-top: 60px; }
+  .screens h2 { font-size: 64px; }
+  .screens p { margin-bottom: 12px; }
+  :is(.finished, .paused) h2 { font-size: 46px; }
+  .paused h2 { margin-bottom: 10px; }
+  .screens .paused { --fade: 0px; padding-top: 8px; }
+  .screens .main { min-height: 48px; padding: 0 26px; font-size: 20px; }
+  /* Three rows of two, down to 280 high. */
+  .options { gap: 0 22px; margin-top: 10px; }
+  .options .choice > span { width: 84px; font-size: 15px; line-height: 1.15; }
+  .choice button { min-width: 58px; min-height: 40px; margin-left: 7px; padding: 0 9px; font-size: 15px; }
+  #stars { margin: 6px 0 8px; gap: 4px 20px; font-size: 16px; }
+  #stars svg { width: 26px; }
+  #card { gap: 6px 22px; margin-bottom: 8px; }
+  #card dt { font-size: 14px; }
+  #card dd { font-size: 24px; }
+  .touch #track span { display: none; }
+  .touch #lean { --arc: 22px; right: auto; left: var(--pad-x); bottom: auto; top: calc(var(--top) + var(--dial) + 32px); font-size: 25px; } /* under the nitro: between the thumbs it lay on the rear tyre */
+}
+
+@media (max-height: 520px) and (min-width: 481px) { /* a phone held sideways */
+  .touch #map { height: calc(100dvh - var(--top) - var(--pad-y) - var(--key) - 154px); min-height: 60px; } /* what is left above the brake, which stands on Nitro */
+  #tilt p { right: calc(var(--pad-x) + 48px); } /* beside the map */
+  .touch #hello { inset: auto 0 var(--pad-y); max-width: 30vw; margin-inline: auto; padding: 0; } /* between the thumbs, clear of the count */
+}
+
+/* A little night behind the clock and the buttons, or a bright sign swallows them. */
+[data-state='race'] .hud::before, [data-state='countdown'] .hud::before { content: ''; position: fixed; inset: 0 0 auto; height: 24dvh; background: linear-gradient(rgb(5 6 20 / 0.62), transparent); pointer-events: none; transition: opacity 3s; }
+.day .hud::before { opacity: 0.3; }
+/* Against a bright sky the small print turns white, and everything gets a tighter shadow. */
+.day .hud { --dim: #fff; --soft: #fff; }
+.day :is(.speed, .trip, #lean, #track, #call, #place, #next-gate) { text-shadow: 0 0 3px rgb(6 10 20 / 0.55), 0 2px 18px rgb(6 10 20 / 0.7); }
+.day .trip small { color: #fff; }
+.day :is(#nitro, #revs) { filter: drop-shadow(0 0 3px rgb(6 10 20 / 0.5)); }
+
+/* The keys, shown while a run gets going. Each lights up while it is held. */
+#keys { position: fixed; inset: auto 0 calc(var(--pad-y) + 26px); display: flex; flex-wrap: wrap; justify-content: center; gap: 8px 10px; padding: 0 clamp(150px, 20vw, 260px); pointer-events: none; opacity: 0; transition: opacity 0.5s; font-size: 17px; text-shadow: 0 1px 8px #000; }
+.show-keys #keys { opacity: 1; }
+/* From the driver's seat they go below the nitro, clear of the wheel and the bars. */
+body:not(.touch)[data-view='driver'] #keys { bottom: 6px; font-size: 14px; }
+/* The dashboard has the speed, the gear and the revs already, and a bar across the middle would lie on the steering wheel. */
+body:not(.touch)[data-view='driver'] .speed { display: none; }
+body:not(.touch)[data-view='driver'] #nitro { left: auto; right: calc(var(--pad-x) + 4px); transform: skewX(-25deg); width: clamp(180px, 20vw, 300px); }
+body:not(.touch)[data-view='driver'] #lean { bottom: calc(var(--pad-y) + 40px); }
+[data-view='driver'] #keys :is(span, kbd) { height: 25px; min-width: 25px; padding-block: 0; font-size: 13px; }
+[data-view='driver'] #keys span { height: 30px; font-size: 14px; }
+#keys span { display: flex; align-items: center; gap: 5px; white-space: nowrap; padding: 5px 12px 5px 6px; border-radius: 10px; background: rgb(8 10 15 / 0.6); } /* readable over the ride's own number plate */
+#keys kbd:last-of-type { margin-right: 4px; }
+#keys b { font-weight: inherit; }
+[data-ride='bike'] .for-car, body:not([data-ride='bike']) .for-bike { display: none; }
+kbd { display: grid; place-items: center; min-width: 30px; height: 30px; padding: 0 8px; border-radius: 7px; background: rgb(17 20 28 / 0.78); box-shadow: inset 0 0 0 1.5px rgb(244 245 247 / 0.5); font: 600 15px/1 'Barlow', sans-serif; }
+kbd:has(svg) { padding: 0; }
+kbd svg { width: 20px; stroke-width: 2.6; }
+/* The letters under the hand that steers: arrows, or WASD. */
+body:not(.wasd) kbd .left, .wasd kbd .right { display: none; }
+.wasd kbd { padding: 0 8px; }
+kbd.held { background: var(--moon); color: var(--night); translate: 0 2px; }
+
+/* Nitro: a long leaning tank. While it burns, a bright band shows when a second press makes the burn perfect. */
+#nitro { position: fixed; left: 50%; bottom: var(--pad-y); width: clamp(220px, 27vw, 420px); height: 16px; transform: translateX(-50%) skewX(-25deg); background: rgb(8 10 15 / 0.5); box-shadow: inset 0 0 0 1.5px rgb(244 245 247 / 0.32); }
+#nitro::after { content: 'Nitro'; position: absolute; right: 100%; top: 50%; margin-right: 14px; transform: translateY(-50%) skewX(25deg); font-size: 17px; font-weight: 600; line-height: 1; text-shadow: 0 1px 8px #000; }
+/* A narrow window without touch: beside the rev bar, not under it. */
+@media (max-width: 640px) {
+  body:not(.touch) #nitro { left: 22vw; width: 32vw; transform: skewX(-25deg); }
+  #keys { bottom: calc(var(--pad-y) + 122px); flex-wrap: wrap; gap: 8px 16px; padding-left: 22vw; font-size: 15px; }
+}
+#nitro i { position: absolute; inset: 0; transform-origin: left; transform: scaleX(var(--tank, 0)); background: var(--nitro); opacity: 0.6; }
+#nitro.ready i { opacity: 1; }
+#nitro.full { box-shadow: inset 0 0 0 1.5px #fff, 0 0 22px var(--nitro); }
+#nitro.full i { background: linear-gradient(90deg, var(--nitro), #a8dcff); }
+#nitro.burning { box-shadow: inset 0 0 0 1.5px #fff, 0 0 26px var(--nitro); }
+#nitro.perfect i { background: var(--perfect); }
+#nitro.perfect { box-shadow: inset 0 0 0 1.5px #fff, 0 0 30px var(--perfect); }
+#nitro u { display: none; position: absolute; top: 0; bottom: 0; left: calc(var(--from, 0) * 100%); width: calc((var(--to, 0) - var(--from, 0)) * 100%); background: var(--perfect); box-shadow: inset 0 0 0 2px #fff; }
+#nitro.burning u { display: block; }
+
+/* Near misses, drifts, jumps: said once, large, above the ride. */
+#call { position: fixed; inset: var(--say) 0 auto; display: flex; justify-content: center; align-items: baseline; gap: 0.22em; font: 700 clamp(34px, 4.6vw, 68px)/1 var(--display); text-transform: uppercase; text-shadow: 0 2px 20px rgb(0 0 0 / 0.6); opacity: 0; }
+#call b { font-weight: 700; }
+#call span { color: #8fd0ff; }
+#call.big b { color: #8fd0ff; }
+#call.go { animation: call 1.5s var(--ease) both; }
+@keyframes call { 0% { opacity: 0; transform: skewX(-12deg) scale(1.7); } 12% { opacity: 1; transform: skewX(-12deg) scale(1); } 74% { opacity: 1; transform: skewX(-12deg); } 100% { opacity: 0; transform: skewX(-12deg) translateY(-22px); } }
+
+/* Under the cheers: the slide, wheelie or jump going on, counting up, and advice. Each has its own line, so nothing jumps. */
+:is(#live, #tip) { position: fixed; inset: calc(var(--say) + clamp(40px, 5.4vw, 80px)) 0 auto; width: max-content; max-width: 100vw; margin-inline: auto; border-radius: 10px; background: rgb(8 10 15 / 0.44); display: flex; justify-content: center; align-items: center; gap: 0.35em; opacity: 0; transition: opacity 0.25s; text-shadow: 0 1px 14px rgb(0 0 0 / 0.75); }
+:is(#live, #tip).on { opacity: 1; transition-duration: 0.08s; }
+#live { padding: 5px 16px 7px; font: 700 clamp(25px, 2.7vw, 40px)/1 var(--display); font-variant-numeric: tabular-nums; text-transform: uppercase; }
+#live b { font-weight: inherit; }
+#live span { color: #8fd0ff; }
+#tip { margin-top: clamp(36px, 4vw, 58px); padding: 7px 16px; font-size: clamp(18px, 1.6vw, 23px); font-weight: 600; text-align: center; }
+#tip kbd { text-shadow: none; font-size: inherit; height: 1.7em; padding: 0 0.6em; }
+#tip kbd:empty { display: none; }
+#tip.now { font-size: clamp(24px, 2.4vw, 36px); }
+#tip.now kbd { background: var(--perfect); box-shadow: inset 0 0 0 2px #fff; }
+
+/* Rivals: a name over each roof, and an arrow for the one close behind. */
+.hud:has(#tip.on) #tags { visibility: hidden; }
+#tags p { position: fixed; left: 0; top: 0; display: flex; gap: 0.4em; padding: 4px 9px 5px; border-radius: 7px 7px 0 0; background: rgb(8 10 15 / 0.56); border-bottom: 2px solid var(--mark); font-size: 16px; line-height: 1.1; white-space: nowrap; text-shadow: 0 0 4px rgb(0 0 0 / 0.9), 0 1px 8px rgb(0 0 0 / 0.8); opacity: 0; }
+:is(#tags, #tail) b { font-weight: 600; }
+:is(#tags, #tail) span { font-variant-numeric: tabular-nums; opacity: 0.85; }
+#tail { position: fixed; left: 50%; bottom: calc(var(--pad-y) + 30px); display: flex; gap: 0.4em; translate: calc(-50% + var(--x, 0vw)) 0; font-size: 17px; text-shadow: 0 0 4px rgb(0 0 0 / 0.9), 0 1px 8px rgb(0 0 0 / 0.8); opacity: 0; transition: opacity 0.25s; }
+body:not(.show-keys) #tail.on { opacity: 1; }
+#tail::before { content: ''; align-self: center; width: 14px; height: 12px; clip-path: polygon(50% 0, 100% 100%, 0 100%); background: var(--mark); }
+.touch #tail { bottom: calc(var(--pad-y) + var(--key) + 18px); font-size: 15px; }
+
+/* Facing back along the road: say so, and offer the way out. The whole of it is the button. */
+#turn { position: fixed; inset: var(--say) 0 auto; z-index: 3; width: max-content; max-width: 100vw; margin: 0 auto; padding: 12px 26px 16px; display: none; text-shadow: 0 2px 16px rgb(0 0 0 / 0.7); }
+.wrong #turn { display: block; }
+.wrong :is(#call, #live, #tip) { visibility: hidden; }
+#turn b { display: block; margin-bottom: 12px; font: 700 clamp(40px, 5.4vw, 80px)/0.95 var(--display); text-transform: uppercase; color: #ff5a52; }
+#turn span { display: inline-flex; align-items: center; gap: 10px; padding: 9px 18px; border-radius: 10px; background: rgb(17 20 28 / 0.78); box-shadow: inset 0 0 0 1.5px rgb(244 245 247 / 0.5); font-size: 19px; font-weight: 600; }
+#turn svg { width: 26px; stroke-width: 2.4; }
+.touch #turn kbd { display: none; }
+
+/* How far the bike is over. The line is the bike, seen from behind. */
+#lean { display: none; position: fixed; right: var(--pad-x); bottom: calc(var(--pad-y) + clamp(110px, 12.5vw, 170px)); --arc: 34px; align-items: end; gap: 10px; font: 700 clamp(30px, 3.2vw, 46px)/0.8 var(--display); font-variant-numeric: tabular-nums; text-shadow: 0 2px 16px rgb(0 0 0 / 0.55); }
+[data-ride='bike'] #lean { display: flex; }
+.touch.hello #lean { visibility: hidden; } /* the greeting stands there */
+#lean b { min-width: 1.35em; text-align: right; }
+/* A dial from door to door: without its rim the needle looked like a scratch on the picture. */
+#lean::before { content: ''; width: calc(var(--arc) * 2); height: var(--arc); border: 2px solid rgb(244 245 247 / 0.45); border-bottom: 0; border-radius: var(--arc) var(--arc) 0 0; background: rgb(8 10 15 / 0.4); }
+#lean i { position: absolute; left: calc(var(--arc) - 2px); bottom: 0; width: 4px; height: calc(var(--arc) - 3px); background: var(--moon); transform-origin: bottom; transform: rotate(var(--lean, 0deg)); }
+
+/* A ride was chosen, but its files are still on the way. */
+#wait { display: none; position: fixed; inset: auto 0 0; z-index: 4; padding: 60px var(--pad-x) var(--pad-y); font: 700 clamp(30px, 4vw, 54px)/1 var(--display); text-transform: uppercase; background: linear-gradient(transparent, var(--night) 60%); }
+.waiting #wait { display: block; }
+.no-rides #wait { display: none; }
+.waiting.live #wait { animation: late 0.3s 0.6s both; } /* a road is being made ready: say so only if it takes a while */
+@keyframes late { from { opacity: 0; } }
+#wait::after { content: ''; display: block; width: min(320px, 60vw); height: 3px; margin-top: 16px; background: linear-gradient(90deg, transparent, var(--tail), transparent) 0 0 / 50% 100% repeat-x; animation: road 0.9s linear infinite; }
+@keyframes road { to { background-position: -160px 0; } }
+
+#hello { position: fixed; inset: var(--say) 0 auto; padding: 0 var(--pad-x); text-align: center; font-size: clamp(19px, 2vw, 26px); text-shadow: 0 1px 12px #000; opacity: 0; pointer-events: none; overflow-wrap: anywhere; transition: opacity 0.5s; }
+.hello #hello { opacity: 1; }
+/* What is too much for a small phone, and where the road's words go there. */
+@media (max-width: 480px) {
+  .touch #tail { bottom: calc(var(--pad-y) + var(--key) * 2 + 52px); } /* over the brake */
+}
+@media (max-width: 480px) and (max-height: 480px) {
+  .touch #tail { display: none; }
+}
+@media (max-height: 580px) { #card div:nth-child(n + 4) { display: none; } }
+@media (max-height: 520px) and (min-width: 481px) { /* held sideways */
+  .touch #tail { bottom: calc(var(--pad-y) - 18px); }
+  .touch #tip { top: var(--say); margin-top: 0; font-size: 17px; } /* above the brake */
+  .hud:has(#tip.on) #call { visibility: hidden; }
+}
+@media (max-height: 300px) {
+  .touch #lean { display: none; } /* the song's name needs the place */
+  .touch { --say: 100px; }
+  #call { font-size: 28px; }
+  .screens section { padding-top: 14px; }
+  .finished h2 { font-size: 40px; }
+  #card { display: none; }
+}
+
+/* Settings that belong to one kind of drive only. */
+[data-mode='endless'] .for-race, [data-mode='timed'] .for-cruise { display: none; }
+
+/* ---- Photo mode: the picture, and nothing else but its own few controls. ---- */
+.photo :is(.hud, .corner, #keys, #touch, #tilt, #track, #turn, #hello, #count, .screens) { display: none !important; }
+.photo #view { cursor: grab; }
+.photo #view:active { cursor: grabbing; }
+#photo { position: fixed; z-index: 3; left: var(--pad-x); bottom: var(--pad-y); display: grid; gap: 12px; padding: 16px 18px; max-width: min(92vw, 520px); background: rgb(8 10 15 / 0.72); backdrop-filter: blur(10px); }
+#photo[hidden] { display: none; }
+#photo.clear { opacity: 0; pointer-events: none; }
+#photo p { color: var(--soft); font-size: 15px; }
+#photo label { display: flex; align-items: center; gap: 14px; color: var(--soft); }
+#photo input { flex: 1; min-width: 160px; accent-color: var(--tail); }
+#photo .actions { display: flex; gap: 14px; }
+#photo .main { min-width: 0; padding-inline: 24px; }
+
+#place[hidden] { display: none; }
+/* A row of four does not fit beside its name on a phone held upright: there the name goes above it. */
+@media (max-width: 520px) {
+  .options .long { flex-wrap: wrap; margin-top: 4px; }
+  .options .long > span { flex-basis: 100%; }
+  .options .long button { margin: 0 8px 0 0; }
+}
+#photo-save[hidden] { display: none; }
+
+/* A sticker earned: it drops in at the top, stays a moment and goes. */
+#sticker { position: fixed; z-index: 4; top: calc(var(--top) + 64px); right: var(--pad-x); display: grid; grid-template-columns: auto 1fr; align-items: center; gap: 0 12px; padding: 12px 20px 12px 14px; background: rgb(8 10 15 / 0.82); box-shadow: inset 4px 0 0 var(--star); opacity: 0; pointer-events: none; }
+#sticker svg { grid-row: 1 / 3; width: 38px; fill: var(--star); stroke: var(--star); }
+#sticker small { color: var(--star); font-weight: 600; font-size: 13px; letter-spacing: 0.14em; text-transform: uppercase; }
+#sticker b { font: 700 28px/1 var(--display); text-transform: uppercase; }
+#sticker.go { animation: sticker 3.4s var(--ease) both; }
+@keyframes sticker { 0% { opacity: 0; transform: translateY(-18px) scale(0.92); } 9%, 84% { opacity: 1; transform: none; } 100% { opacity: 0; transform: translateY(-8px); } }
+@media (prefers-reduced-motion: reduce) { #sticker.go { animation-timing-function: step-end; } }
+.photo #sticker { display: none; }
+
+/* A relaxed clock hurries nobody: it never turns red. */
+.relaxed #time { color: var(--moon) !important; animation: none !important; }
+
+/* ---- The keys, and changing them: a sheet over whatever is behind it. ---- */
+#binds { margin: auto; width: min(94vw, 640px); max-height: 92dvh; overflow-y: auto; padding: clamp(20px, 3vw, 36px); border: 0; background: rgb(12 14 20 / 0.97); color: var(--moon); box-shadow: inset 4px 0 0 var(--tail), 0 30px 80px rgb(0 0 0 / 0.6); }
+#binds::backdrop { background: rgb(8 10 15 / 0.7); }
+#binds h2 { font: 700 clamp(36px, 4.4vw, 54px) / 0.95 var(--display); text-transform: uppercase; }
+#binds p { margin: 8px 0 12px; color: var(--soft); font-size: 16px; }
+#bind-rows { display: grid; gap: 4px; }
+#bind-rows div { display: grid; grid-template-columns: 1fr 132px 132px; align-items: center; gap: 8px; }
+#bind-rows span { color: var(--soft); }
+#bind-rows button { min-height: 36px; padding: 0 10px; background: rgb(244 245 247 / 0.07); box-shadow: inset 0 0 0 1.5px rgb(244 245 247 / 0.22); font-weight: 600; font-size: 17px; }
+#bind-rows button:hover { box-shadow: inset 0 0 0 1.5px rgb(244 245 247 / 0.6); }
+#bind-rows button[aria-pressed=true] { background: var(--tail); box-shadow: none; }
+#bind-said { min-height: 1lh; color: var(--star) !important; }
+#binds .actions { display: flex; flex-wrap: wrap; align-items: center; gap: 10px 18px; }
+@media (max-width: 520px) { #bind-rows div { grid-template-columns: 1fr 84px 84px; } #bind-rows button { font-size: 15px; } }
+/* A phone held sideways: the pause menu's buttons wrap, and a row of four takes the whole width. */
+@media (max-height: 520px) {
+  .screens section .actions { flex-wrap: wrap; } /* the landing page keeps its own pairs of buttons on one line here, and these are six */
+  .options { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .options .choice { flex-wrap: wrap; min-width: 0; }
+  .options .choice button { min-width: 0; margin-left: 6px; padding: 0 7px; font-size: 15px; }
+  .options .long { grid-column: 1 / -1; }
+}

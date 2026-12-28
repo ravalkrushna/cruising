@@ -1,0 +1,366 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <title>Cruising</title>
+    <meta name="claude:search" content="Cruising is a 3D night driving game in the browser. Pick a sports car or a superbike and take it along a cliff road above a moonlit ocean, with a glowing city across the bay. Arcade driving in the spirit of Asphalt and OutRun: long drifts, nitro, jumps, near misses in traffic and takedowns. Race rivals against the clock on six roads, a neon coast by night, a mountain pass at sunset, a harbour in a thunderstorm, a highway at noon, a ridge at sunrise and a city at midnight, each also mirrored or reversed, or drive them as a sprint, a drift run, an overtaking run through traffic or against your own ghost. A new drive every day, a career of twelve nights, stars and special paints to earn, a photo mode, or cruise endlessly on a road that never runs out. Real engine recordings, a synthwave soundtrack and five cameras, one of them behind the wheel. Played with arrow keys, WASD, a gamepad or touch buttons." />
+    <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
+    <meta name="theme-color" content="#080a0f" />
+    <!-- Until the stylesheet is in, nothing shows but the night: the bare page was a white sheet of loose numbers. style.css lifts this. -->
+    <style>html { background: #080a0f; } body { visibility: hidden; }</style>
+    <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='7' fill='%23080a0f'/%3E%3Ccircle cx='21' cy='10' r='4' fill='%23f4f5f7'/%3E%3Cpath d='M6 28C14 24 8 18 16 15' stroke='%23e53935' stroke-width='3' fill='none' stroke-linecap='round'/%3E%3C/svg%3E" />
+  </head>
+  <body data-state="loading">
+    <script>if (!/^#(car|bike)(-[a-z]+)*$/.test(location.hash)) document.body.dataset.state = 'landing'</script>
+    <svg width="0" height="0" class="defs" aria-hidden="true">
+      <mask id="cut"><path fill="#fff" d="M0-5H809V105H0z" /><path fill="#000" d="M0 58L809 55.5V65L0 61.2z" /></mask>
+      <path id="star" d="M12 1.8l3.1 6.6 7.2.9-5.3 5 1.4 7.1L12 17.9l-6.4 3.5L7 14.3 1.7 9.3l7.2-.9z" />
+      <path id="wordmark" mask="url(#cut)" fill="currentColor" d="M58.2 101.2Q45.3 101.2 37.2 99.7Q29.1 98.3 25.2 94.9Q21.4 91.5 21.2 85.6Q21.1 79.8 24.2 71Q27.3 62.2 33 50Q38.7 37.8 43.8 29Q48.9 20.2 54.4 14.4Q60 8.5 67 5.1Q74 1.7 83.5 0.3Q92.9 -1.2 105.9 -1.2Q110.9 -1.2 116.3 -0.8Q121.7 -0.5 126.5 0.1Q131.4 0.7 134.9 1.5L126.1 20.3Q120.8 19.7 116.5 19.5Q112.2 19.2 109 19Q105.8 18.8 103.5 18.8Q95.4 18.8 89.8 19.3Q84.2 19.8 80.3 21.5Q76.5 23.2 73.4 26.6Q70.3 30 67.3 35.7Q64.2 41.3 60.2 50Q56.1 58.7 53.9 64.4Q51.7 70.1 51.6 73.4Q51.4 76.8 53.8 78.5Q56.1 80.2 61.2 80.7Q66.3 81.2 74.4 81.2Q80 81.2 86.9 80.8Q93.9 80.3 99.2 79.7L90.1 99.1Q86 99.6 80.5 100.1Q75 100.6 69.1 100.9Q63.3 101.2 58.2 101.2ZM109.3 100 155.9 0H212.9Q223.8 0 229.5 2.1Q235.3 4.3 236.9 8.4Q238.6 12.5 237.1 18.4Q235.6 24.3 232.1 31.9Q229 38.6 225.2 44.3Q221.4 50 216.1 54.3Q210.9 58.6 203.3 61.2L202.2 100H174.2L176.8 58.4L183.9 62.2Q180.9 63.9 178.5 64.2Q176.2 64.5 174.4 64.5H153L136.4 100ZM161.7 45.8H180.1Q186.6 45.8 190.6 45.2Q194.6 44.6 197.1 43.1Q199.6 41.6 201.4 39Q203.2 36.3 205.1 32.2Q206.9 28.2 207.6 25.7Q208.3 23.2 207.1 21.8Q206 20.5 202.5 19.9Q199.1 19.4 192.7 19.4H174ZM266.8 101.2Q254 101.2 246.1 99.8Q238.3 98.5 234.7 95.3Q231.2 92.2 231.1 86.8Q231.1 81.5 234.1 73.5Q237 65.5 242.2 54.3L267.6 0H294.7L267.5 58.4Q264.1 65.7 262.5 70.1Q260.9 74.5 261.6 76.7Q262.2 79 265.8 79.8Q269.4 80.5 276.3 80.5Q283.4 80.5 287.7 79.8Q291.9 79 294.7 76.7Q297.5 74.5 300 70.1Q302.6 65.7 305.9 58.4L333.2 0H360.2L334.8 54.3Q329.6 65.5 325.2 73.5Q320.7 81.5 315.7 86.8Q310.8 92.2 304.3 95.4Q297.8 98.5 288.8 99.8Q279.7 101.2 266.8 101.2ZM336.9 100 383.6 0H410.6L364 100ZM430.6 101.2Q423.8 101.2 416 100.8Q408.2 100.5 400.9 100Q393.6 99.4 388 98.8L396.9 79.6Q403 80.2 409.3 80.6Q415.5 81 421.4 81.2Q427.2 81.5 431.3 81.5Q439.3 81.5 443.8 81.1Q448.3 80.7 450.9 79.6Q452.9 78.8 454.1 77.5Q455.3 76.3 456.3 74.6Q457.2 72.8 458.1 70.8Q459.4 68.1 459.8 66.5Q460.2 64.8 459.4 63.8Q458.7 62.9 456.4 62.4Q454.1 61.8 450.2 61.5L427 59Q420.1 58.3 416.3 56.3Q412.5 54.2 411.7 50.6Q410.8 46.9 412.3 41.5Q413.8 36 417.3 28.5Q422 18.5 428.1 12.5Q434.1 6.6 441.4 3.6Q448.6 0.7 456.9 -0.2Q465.1 -1.2 474.2 -1.2Q480.8 -1.2 487.8 -0.8Q494.7 -0.5 501 0.2Q507.3 0.9 511.6 1.9L502.8 20.6Q498.5 19.8 492.6 19.4Q486.7 19 480.6 18.8Q474.4 18.5 468.9 18.5Q462.8 18.5 458.7 18.9Q454.5 19.3 452 20.2Q448.9 21.3 447.4 23.2Q446 25.1 444.7 27.9Q443.1 31.2 442.8 33.1Q442.5 34.9 444.6 35.7Q446.6 36.5 451.7 37.1L475.1 39.5Q479.5 39.9 483.1 40.9Q486.6 41.9 488.8 44Q491 46.1 491.3 50.1Q491.6 52.1 491 54.9Q490.5 57.8 489.2 61.3Q488 64.9 485.8 69.6Q481.6 78.5 476.8 84.3Q472 90.2 466.7 93.6Q461.5 97 455.6 98.7Q449.8 100.3 443.6 100.7Q437.3 101.2 430.6 101.2ZM491.6 100 538.2 0H565.3L518.7 100ZM542.6 100 589.3 0H617.7L632.2 56.8H633L659.5 0H685.2L638.6 100H613.1L598 38H597.3L568.4 100ZM710.8 101.2Q698 101.2 689.8 99.7Q681.5 98.2 677.2 94.8Q673 91.3 672.5 85.4Q672 79.5 674.7 70.8Q677.5 62.1 683.1 50Q688.8 37.8 694.2 29.1Q699.6 20.4 705.6 14.5Q711.5 8.7 718.9 5.2Q726.3 1.7 735.8 0.3Q745.3 -1.2 757.8 -1.2Q763.6 -1.2 770.5 -0.7Q777.3 -0.2 784.1 0.5Q790.9 1.3 796.4 2.3L787.8 20.8Q782.4 20.1 776.9 19.6Q771.5 19.1 766.8 18.8Q762.2 18.5 759.1 18.5Q749.8 18.5 743.4 18.9Q737 19.2 732.5 20.7Q728.1 22.2 724.5 25.5Q721 28.9 717.5 34.8Q714.1 40.8 709.8 50Q706 58.1 703.9 63.8Q701.7 69.5 701.6 73Q701.5 76.6 703.4 78.5Q705.4 80.4 709.7 81.2Q714 81.9 720.9 81.9Q723.1 81.9 725.8 81.8Q728.6 81.7 731.2 81.6Q733.8 81.5 735.6 81.4L745.4 60.5H727L735.5 42.4H778.2L752.2 98.1Q745.6 98.9 738.1 99.6Q730.6 100.4 723.5 100.8Q716.3 101.2 710.8 101.2Z" />
+    </svg>
+
+    <canvas id="view" aria-label="Night view of a coastal road"></canvas>
+    <div id="fade"></div>
+
+    <div class="hud" aria-hidden="true">
+      <svg id="map"><path class="casing" /><path class="road" /><path class="done" /><g class="gates"></g><g class="rivals"></g><g class="me"><path d="M0 0h.01" /><path d="M0 0h.01" /></g></svg>
+      <div class="clock"><span id="time">45.0</span><span id="bonus">+10</span><small id="next-gate"></small></div>
+      <p id="place"><b></b><span></span></p>
+      <div id="tags"></div>
+      <p id="call"><b></b><span></span></p>
+      <p id="live"><b></b><span></span></p>
+      <p id="tip"><b></b><kbd></kbd></p>
+      <p id="tail"><b></b><span></span></p>
+      <div id="lean"><i></i><b>0°</b></div>
+      <div id="nitro"><i></i><u></u></div>
+      <div class="trip"><span id="driven">0:00</span><small id="far">0.0 km</small></div>
+      <div class="speed"><span id="kmh">0</span><b id="gear">1</b><small>km/h</small><i id="revs"></i></div>
+    </div>
+
+    <button id="turn"><b>Wrong way</b><span><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M7 20V9.5a5 5 0 0 1 10 0V15m-3.6-3.4L17 15.2l3.6-3.6" /></svg>Turn round<kbd>Backspace</kbd></span></button>
+    <div id="count" aria-hidden="true"></div>
+    <p id="hello" aria-hidden="true"></p>
+
+    <p id="track" aria-live="polite"><b></b><span></span></p>
+    <p id="sticker" aria-live="polite"><svg viewBox="0 0 24 24" aria-hidden="true"><use href="#star" /></svg><small>Sticker earned</small><b></b></p>
+
+    <div class="corner">
+      <button id="pause" aria-label="Pause"><svg viewBox="0 0 24 24"><path d="M8 5v14M16 5v14" /></svg></button>
+      <button id="view-turn" aria-label="Change camera"><svg viewBox="0 0 24 24"><path d="M3 8.5h4l1.6-2.5h6.8L17 8.5h4V19H3z" /><circle cx="12" cy="13.4" r="3.4" /></svg></button>
+      <button id="music" aria-label="Next song"><svg viewBox="0 0 24 24"><path d="M9 17.5V6l10-2v11.5" /><circle cx="6.5" cy="17.5" r="2.5" /><circle cx="16.5" cy="15.5" r="2.5" /><path class="off" d="M4 4l16 16" /></svg></button>
+      <button id="sound" aria-label="Mute sound" aria-pressed="false"><svg viewBox="0 0 24 24"><path d="M4 9.5v5h3.5L12 18.5v-13L7.5 9.5z" /><path class="waves" d="M15.5 9a4.2 4.2 0 0 1 0 6M18 6.5a8 8 0 0 1 0 11" /><path class="off" d="m16 9.5 5 5m0-5-5 5" /></svg></button>
+    </div>
+
+    <div id="touch">
+      <div class="pad">
+        <button data-control="left" aria-label="Steer left" tabindex="-1"><svg viewBox="0 0 24 24"><path d="m14.5 5-7 7 7 7" /></svg></button>
+        <button data-control="right" aria-label="Steer right" tabindex="-1"><svg viewBox="0 0 24 24"><path d="m9.5 5 7 7-7 7" /></svg></button>
+      </div>
+      <div class="pad">
+        <button data-control="brake" aria-label="Brake" tabindex="-1">Brake</button>
+        <button data-control="drift" aria-label="Drift" tabindex="-1"><span class="for-car">Drift</span><span class="for-bike">Slide<small>Wheelie</small></span></button>
+        <button data-control="nitro" class="nitro" aria-label="Nitro" tabindex="-1">Nitro</button>
+        <button data-control="reverse" aria-label="Reverse" tabindex="-1">Reverse</button>
+        <button data-control="gas" class="go" aria-label="Go" tabindex="-1">Go</button>
+      </div>
+    </div>
+
+    <div id="tilt" aria-hidden="true">
+      <p><svg viewBox="0 0 24 24"><rect x="2.5" y="7" width="19" height="10" rx="2.4" /></svg>Tilt to steer</p>
+      <i></i>
+    </div>
+
+    <div id="keys" aria-hidden="true">
+      <span><kbd data-control="gas"><svg viewBox="0 0 24 24"><path d="m6 14 6-6 6 6" /></svg><b class="left">W</b></kbd><kbd data-control="left"><svg viewBox="0 0 24 24"><path d="m14 6-6 6 6 6" /></svg><b class="left">A</b></kbd><kbd data-control="right"><svg viewBox="0 0 24 24"><path d="m10 6 6 6-6 6" /></svg><b class="left">D</b></kbd>Drive</span>
+      <span><kbd data-control="reverse"><svg viewBox="0 0 24 24"><path d="m6 10 6 6 6-6" /></svg><b class="left">S</b></kbd>Reverse</span>
+      <span><kbd data-control="brake">Space</kbd>Brake</span>
+      <span><kbd data-control="drift"><b class="right">X</b><b class="left">J</b></kbd><b class="for-car">Drift</b><b class="for-bike">Slide, or wheelie</b></span>
+      <span><kbd data-control="nitro"><b class="right">Shift</b><b class="left">K</b></kbd>Nitro</span>
+    </div>
+
+    <div id="landing">
+      <header id="nav">
+        <a class="home" href="#top" aria-label="Cruising, back to the top"><svg class="mark" viewBox="0 0 809 100" aria-hidden="true"><use href="#wordmark" /></svg></a>
+        <nav aria-label="Main"><a href="#experience">Experience</a><a href="#garage">Garage</a><a href="#races">Races</a><a href="#career">Career</a><a href="#about">About</a></nav>
+        <button class="burger" popovertarget="menu" aria-label="Menu"><i></i></button>
+      </header>
+      <div id="menu" popover aria-label="Menu">
+        <button class="shut" popovertarget="menu" popovertargetaction="hide" aria-label="Close menu"></button>
+        <a href="#ride">Choose your ride</a><a href="#experience">Experience</a><a href="#garage">Garage</a><a href="#races">Races</a><a href="#career">Career</a><a href="#logbook">Logbook</a><a href="#about">About</a>
+      </div>
+
+      <main>
+        <section id="top" class="hero window" data-reel="hero">
+          <picture>
+            <source media="(max-aspect-ratio: 9/10)" srcset="/src/photos/hero-tall-small.webp 450w, /src/photos/hero-tall.webp 900w" sizes="100vw" />
+            <img src="/src/photos/hero.webp" srcset="/src/photos/hero-small.webp 960w, /src/photos/hero.webp 1920w" sizes="100vw" width="1920" height="1080" alt="" class="poster" fetchpriority="high" />
+          </picture>
+          <div class="copy">
+            <h1 class="rise in"><span><b>The night</b></span> <span><b>is yours.</b></span></h1>
+            <p>Two wheels. Four wheels. One endless road. Find your rhythm and own the night.</p>
+            <div class="actions"><a class="main" data-go="cruise" href="#car-endless">Start your journey</a><a class="main ghost" href="#garage">Explore the garage</a></div>
+          </div>
+          <a class="scroll" href="#ride">Scroll</a>
+        </section>
+
+        <section id="ride" class="split" data-in>
+          <h2>Choose your ride</h2>
+          <article class="half car">
+            <div class="photo"><img src="/src/photos/ride-car.webp" srcset="/src/photos/ride-car-small.webp 800w, /src/photos/ride-car.webp 1600w" sizes="(max-width: 760px) 100vw, 66vw" width="1600" height="1300" alt="Silver sports car standing on a wet city street, neon signs mirrored in the road" loading="lazy" decoding="async" /></div>
+            <div class="copy">
+              <h3>Four wheels.<br />Pure freedom.</h3>
+              <p>Take control of the road. Experience the curves, chase the horizon and push beyond the limits.</p>
+              <div class="actions"><a class="main" data-go="cruise" data-with="car" href="#car-endless">Cruise endlessly</a><a class="main ghost" data-go="race" data-with="car" href="#car">Race the clock</a></div>
+            </div>
+          </article>
+          <article class="half bike">
+            <div class="photo"><img src="/src/photos/ride-bike.webp" srcset="/src/photos/ride-bike-small.webp 800w, /src/photos/ride-bike.webp 1600w" sizes="(max-width: 760px) 100vw, 66vw" width="1600" height="1300" alt="Rider leaning an orange superbike through a bend between neon-lit buildings" loading="lazy" decoding="async" /></div>
+            <div class="copy">
+              <h3>Two wheels.<br />No limits.</h3>
+              <p>Feel every turn, embrace the open road and experience the night from a different perspective.</p>
+              <div class="actions"><a class="main" data-go="cruise" data-with="bike" href="#bike-endless">Cruise endlessly</a><a class="main ghost" data-go="race" data-with="bike" href="#bike">Race the clock</a></div>
+            </div>
+          </article>
+        </section>
+
+        <section id="experience" class="story">
+          <h2 class="rise" data-in><span><b>More than</b></span> <span><b>just a drive.</b></span></h2>
+          <article class="wide">
+            <figure data-in><img src="/src/photos/road.webp" srcset="/src/photos/road-small.webp 1000w, /src/photos/road.webp 2000w" sizes="100vw" width="2000" height="1125" alt="Head and tail lights streaking along a cliff road towards a neon city across the bay" loading="lazy" decoding="async" /></figure>
+            <h3 data-in>01 — The road</h3>
+            <p data-in>Twisting coastal highways, breathtaking turns and roads that disappear into the night.</p>
+          </article>
+          <article class="right">
+            <figure data-in><img src="/src/photos/bay.webp" srcset="/src/photos/bay-small.webp 900w, /src/photos/bay.webp 1800w" sizes="(max-width: 760px) 100vw, 66vw" width="1800" height="1013" alt="The car and the bike parked by a glowing guardrail above the sea" loading="lazy" decoding="async" /></figure>
+            <h3 data-in>02 — The atmosphere</h3>
+            <p data-in>Moonlit skies, distant city lights, cinematic lighting and the beauty of the open road.</p>
+          </article>
+          <article class="left">
+            <figure data-in><img src="/src/photos/finish.webp" srcset="/src/photos/finish-small.webp 800w, /src/photos/finish.webp 1600w" sizes="(max-width: 760px) 100vw, 58vw" width="1600" height="1200" alt="The car at speed, metres from the lit finish arch" loading="lazy" decoding="async" /></figure>
+            <h3 data-in>03 — The challenge</h3>
+            <p data-in>Race against the clock, chase checkpoints and make every second count.</p>
+          </article>
+        </section>
+
+        <section class="banner window" data-reel="banner">
+          <h2 class="rise" data-in><span><b>Every road has a story.</b></span> <span><b>Make yours legendary.</b></span></h2>
+        </section>
+
+        <section id="garage" class="garage">
+          <h2 class="rise" data-in><span><b>Your ride.</b></span> <span><b>Your rules.</b></span></h2>
+          <p class="with" data-in><b id="pick-one">Pick the ride you want to take out</b> <span class="choice crowd" role="group" aria-label="Traffic on the road">Traffic<button type="button" data-crowd="off">Off</button><button type="button" data-crowd="light">Light</button><button type="button" data-crowd="heavy">Heavy</button></span></p>
+          <fieldset data-in aria-labelledby="pick-one">
+            <div class="ride"><label>
+              <input type="radio" name="ride" value="car" />
+              <span class="photo"><img src="/src/photos/garage-car.webp" srcset="/src/photos/garage-car-small.webp 800w, /src/photos/garage-car.webp 1600w" sizes="(max-width: 760px) 100vw, 50vw" width="1600" height="1000" alt="Sports car in a dark studio" loading="lazy" decoding="async" /><canvas aria-hidden="true"></canvas></span>
+              <span class="name">Sports car</span><span class="pick"></span><span class="best"></span>
+            </label>
+            <div class="paints" role="group"></div>
+            <div class="extras"></div>
+            <dl class="specs"></dl>
+            <div class="actions"><a class="main" data-go="cruise" data-with="car" href="#car-endless">Cruise</a><a class="main ghost" data-go="race" data-with="car" href="#car">Race</a></div></div>
+            <div class="ride"><label>
+              <input type="radio" name="ride" value="bike" />
+              <span class="photo"><img src="/src/photos/garage-bike.webp" srcset="/src/photos/garage-bike-small.webp 800w, /src/photos/garage-bike.webp 1600w" sizes="(max-width: 760px) 100vw, 50vw" width="1600" height="1000" alt="Superbike on its stand in a dark studio" loading="lazy" decoding="async" /><canvas aria-hidden="true"></canvas></span>
+              <span class="name">Superbike</span><span class="pick"></span><span class="best"></span>
+            </label>
+            <div class="paints" role="group"></div>
+            <div class="extras"></div>
+            <dl class="specs"></dl>
+            <div class="actions"><a class="main" data-go="cruise" data-with="bike" href="#bike-endless">Cruise</a><a class="main ghost" data-go="race" data-with="bike" href="#bike">Race</a></div></div>
+          </fieldset>
+          <div class="setup" data-in>
+            <div class="choice" role="group" aria-label="The road to cruise on"><span>Cruise on</span><button type="button" data-cruise="endless">Coast</button><button type="button" data-cruise="endless-peaks">Peaks</button><button type="button" data-cruise="endless-city">City</button></div>
+            <p id="cruise-says"></p>
+            <div class="choice" role="group" aria-label="A cruise sets out at"><span>A cruise sets out at</span><button type="button" data-hour="night">Night</button><button type="button" data-hour="sunrise">Sunrise</button><button type="button" data-hour="day">Day</button><button type="button" data-hour="sunset">Sunset</button></div>
+            <div class="choice" role="group" aria-label="Weather on a cruise"><span>Weather</span><button type="button" data-sky="auto">As it comes</button><button type="button" data-sky="dry">Dry</button><button type="button" data-sky="rain">Rainy nights</button></div>
+            <label class="plate">Number plate <input id="plate" maxlength="8" placeholder="CRUISING" autocomplete="off" autocapitalize="characters" spellcheck="false" /></label>
+          </div>
+        </section>
+
+        <section id="races" class="races">
+          <h2 class="rise" data-in><span><b>Six roads.</b></span> <span><b>Your way.</b></span></h2>
+          <p class="with" data-in><b>You’re taking the <span>car</span>. <a href="#garage">Change</a></b> <span class="choice crowd" role="group" aria-label="Traffic on the road">Traffic<button type="button" data-crowd="off">Off</button><button type="button" data-crowd="light">Light</button><button type="button" data-crowd="heavy">Heavy</button></span></p>
+          <div class="setup" data-in>
+            <div class="choice" role="group" aria-label="Kind of drive"><span>Drive</span><button type="button" data-kind="race">Race</button><button type="button" data-kind="solo">Ghost run</button><button type="button" data-kind="sprint">Sprint</button><button type="button" data-kind="drift">Drift run</button><button type="button" data-kind="overtake">Overtake</button></div>
+            <div class="choice" role="group" aria-label="Which way round"><span>Road</span><button type="button" data-way="">As built</button><button type="button" data-way="mirror">Mirror</button><button type="button" data-way="reverse">Reverse</button></div>
+            <div class="choice" role="group" aria-label="Rivals"><span>Rivals</span><button type="button" data-level="easy">Easy</button><button type="button" data-level="normal">Normal</button><button type="button" data-level="hard">Hard</button></div>
+            <div class="choice" role="group" aria-label="Light"><span>Light</span><button type="button" data-light="built">Its own</button><button type="button" data-light="sunrise">Sunrise</button><button type="button" data-light="day">Day</button><button type="button" data-light="sunset">Sunset</button><button type="button" data-light="night">Night</button></div>
+            <div class="choice" role="group" aria-label="Clock"><span>Clock</span><button type="button" data-clock="racing">Racing</button><button type="button" data-clock="relaxed">Relaxed</button></div>
+            <p id="brief"></p>
+          </div>
+          <div class="roads">
+            <article data-in>
+              <img src="/src/photos/race-coast.webp" srcset="/src/photos/race-coast-small.webp 500w, /src/photos/race-coast.webp 1000w" sizes="(max-width: 760px) 100vw, 34vw" width="1000" height="1250" alt="The car on a wet city street between neon signs, seen from low behind" loading="lazy" decoding="async" />
+              <div class="road" data-road="coast"></div>
+              <div class="copy">
+                <h3>Neon Coast</h3>
+                <p>Down from the hills to the city, in the middle of the night.</p>
+                <p class="score" role="img" data-stars="coast"><svg viewBox="0 0 24 24"><use href="#star" /></svg><svg viewBox="0 0 24 24"><use href="#star" /></svg><svg viewBox="0 0 24 24"><use href="#star" /></svg><small></small></p>
+                <a class="main" data-go="race" data-race="coast" href="#car">Race</a>
+              </div>
+            </article>
+            <article data-in>
+              <img src="/src/photos/race-pass.webp" srcset="/src/photos/race-pass-small.webp 500w, /src/photos/race-pass.webp 1000w" sizes="(max-width: 760px) 100vw, 34vw" width="1000" height="1250" alt="The car on a mountain road above the sea at sunset" loading="lazy" decoding="async" />
+              <div class="road" data-road="pass"></div>
+              <div class="copy">
+                <h3>Sunset Pass</h3>
+                <p>Over the mountain, bend after bend, while the sun goes down.</p>
+                <p class="score" role="img" data-stars="pass"><svg viewBox="0 0 24 24"><use href="#star" /></svg><svg viewBox="0 0 24 24"><use href="#star" /></svg><svg viewBox="0 0 24 24"><use href="#star" /></svg><small></small></p>
+                <a class="main" data-go="race" data-race="pass" href="#car-pass">Race</a>
+              </div>
+            </article>
+            <article data-in>
+              <img src="/src/photos/race-storm.webp" srcset="/src/photos/race-storm-small.webp 500w, /src/photos/race-storm.webp 1000w" sizes="(max-width: 760px) 100vw, 34vw" width="1000" height="1250" alt="The bike throwing up spray under the cranes of a harbour at night, in the rain" loading="lazy" decoding="async" />
+              <div class="road" data-road="storm"></div>
+              <div class="copy">
+                <h3>Storm Bay</h3>
+                <p>Round the harbour in a thunderstorm, flat out from the first metre.</p>
+                <p class="score" role="img" data-stars="storm"><svg viewBox="0 0 24 24"><use href="#star" /></svg><svg viewBox="0 0 24 24"><use href="#star" /></svg><svg viewBox="0 0 24 24"><use href="#star" /></svg><small></small></p>
+                <a class="main" data-go="race" data-race="storm" href="#car-storm">Race</a>
+              </div>
+            </article>
+            <article data-in>
+              <img src="/src/photos/race-noon.webp" srcset="/src/photos/race-noon-small.webp 500w, /src/photos/race-noon.webp 1000w" sizes="(max-width: 760px) 100vw, 25vw" width="1000" height="1250" alt="The car on a wide highway above the sea in the middle of the day" loading="lazy" decoding="async" />
+              <div class="road" data-road="noon"></div>
+              <div class="copy">
+                <h3>High Noon</h3>
+                <p>A fast highway in broad daylight, through two long tunnels.</p>
+                <p class="score" role="img" data-stars="noon"><svg viewBox="0 0 24 24"><use href="#star" /></svg><svg viewBox="0 0 24 24"><use href="#star" /></svg><svg viewBox="0 0 24 24"><use href="#star" /></svg><small></small></p>
+                <a class="main" data-go="race" data-race="noon" href="#car-noon">Race</a>
+              </div>
+            </article>
+            <article data-in>
+              <img src="/src/photos/race-ridge.webp" srcset="/src/photos/race-ridge-small.webp 500w, /src/photos/race-ridge.webp 1000w" sizes="(max-width: 760px) 100vw, 34vw" width="1000" height="1250" alt="The car on a mountain road at sunrise" loading="lazy" decoding="async" />
+              <div class="road" data-road="ridge"></div>
+              <div class="copy">
+                <h3>Dawn Ridge</h3>
+                <p>Up over the ridge, hairpin after hairpin, while the sun comes up out of the sea.</p>
+                <p class="score" role="img" data-stars="ridge"><svg viewBox="0 0 24 24"><use href="#star" /></svg><svg viewBox="0 0 24 24"><use href="#star" /></svg><svg viewBox="0 0 24 24"><use href="#star" /></svg><small></small></p>
+                <a class="main" data-go="race" data-race="ridge" href="#car-ridge">Race</a>
+              </div>
+            </article>
+            <article data-in>
+              <img src="/src/photos/race-express.webp" srcset="/src/photos/race-express-small.webp 500w, /src/photos/race-express.webp 1000w" sizes="(max-width: 760px) 100vw, 34vw" width="1000" height="1250" alt="The bike between neon-lit buildings at night" loading="lazy" decoding="async" />
+              <div class="road" data-road="express"></div>
+              <div class="copy">
+                <h3>Midnight Express</h3>
+                <p>The long way through the city at midnight: neon from end to end.</p>
+                <p class="score" role="img" data-stars="express"><svg viewBox="0 0 24 24"><use href="#star" /></svg><svg viewBox="0 0 24 24"><use href="#star" /></svg><svg viewBox="0 0 24 24"><use href="#star" /></svg><small></small></p>
+                <a class="main" data-go="race" data-race="express" href="#car-express">Race</a>
+              </div>
+            </article>
+          </div>
+        </section>
+
+        <section id="career" class="season">
+          <h2 class="rise" data-in><span><b>One season.</b></span> <span><b>Twelve nights.</b></span></h2>
+          <div class="today" data-in>
+            <small>Today’s drive</small>
+            <h3 id="daily-name"></h3>
+            <p id="daily-brief"></p>
+            <p id="streak"></p>
+            <a class="main" id="daily-go" href="#car">Drive it</a>
+          </div>
+          <ol id="nights" data-in></ol>
+        </section>
+
+        <section id="logbook" class="logbook">
+          <h2 class="rise" data-in><span><b>Your logbook.</b></span></h2>
+          <p class="with" data-in>Everything you have driven, added up. It is kept in this browser and goes nowhere else.</p>
+          <dl id="log" data-in></dl>
+          <h3 class="stuck" data-in>Stickers</h3>
+          <ul id="stickers" data-in></ul>
+        </section>
+
+        <section class="finale window" data-reel="finale">
+          <h2 class="rise" data-in><span><b>The road is calling.</b></span></h2>
+          <p>Leave everything behind. Find your road. Own the night.</p>
+          <div class="actions"><a class="main" data-go="cruise" href="#car-endless">Let’s cruise</a><a class="main ghost" data-go="race" href="#car">Race the clock</a></div>
+          <p class="with">You’re taking the <span>car</span>. <a href="#garage">Change</a></p>
+        </section>
+      </main>
+
+      <footer id="about">
+        <div class="about">
+          <p class="lead">Built for those who love the road.</p>
+          <p>Cruising is a night drive you play in your browser. Cruise endlessly and the road never runs out, along the coast, up in the peaks or through the city: no clock, no rivals, no traffic, only the open road, the sea and a timer for how long you’ve been out. Race the clock and it’s seven kilometres or so against rivals who want it as much as you do: along the neon coast, over the pass at sunset, round the bay in a storm, down a highway at noon, over a ridge at sunrise, or through the city at midnight. Any of them can be driven at sunrise, by day, at sunset or at night, and with a relaxed clock that never runs out. Every road can also be driven mirrored or with its bends in reverse, and for something else than the win: against your own ghost, as a one-minute sprint, for metres of drift, or through traffic for cars passed. There is a new drive every day, and a season of twelve nights that ends in a duel. You start with 45 seconds, and each of the eight checkpoints adds ten more. Every race has three stars to earn, and stars open special paints in the garage. P pauses, and from there Photo lets you walk round your ride with a camera.<br /><br />Drift, fly over a crest or tuck in behind a rival: all of it fills the nitro. Fire it, then press again in the bright band for a perfect burn. When the lights along the road turn amber, slide. When they turn red, brake. Blue arrows on the road mean a jump.</p>
+          <dl>
+            <div><dt>Up</dt><dd>Gas</dd></div><div><dt>Down</dt><dd>Reverse</dd></div><div><dt>Left, Right</dt><dd>Steer</dd></div><div><dt>Space</dt><dd>Brake</dd></div><div><dt>Shift</dt><dd>Nitro</dd></div><div><dt>X</dt><dd>Drift, wheelie</dd></div><div><dt>W A S D</dt><dd>Drive, with J to drift and K for nitro</dd></div><div><dt>Backspace</dt><dd>Turn round</dd></div><div><dt>H</dt><dd>Horn</dd></div><div><dt>C</dt><dd>Camera</dd></div><div><dt>N</dt><dd>Next song</dd></div>
+          </dl>
+          <p><button type="button" class="plain" data-binds>Change the keys</button></p>
+          <p class="touchnote">On a phone, tilt it to steer, or use the buttons on the screen. The gas looks after itself; brake to a stop and it stays there, with Reverse and Go under your thumb. Gamepads work too.</p>
+          <details class="credits">
+            <summary>Credits</summary>
+            <p>Cruising is built on work its authors share freely. All of it was changed for the game.</p>
+            <ul>
+              <li><b>Car</b> <a href="https://github.com/KhronosGroup/glTF-Sample-Assets/tree/main/Models/CarConcept" target="_blank" rel="noopener">Car Concept</a> by Eric Chadwick, © 2024 Darmstadt Graphics Group GmbH, <a href="https://creativecommons.org/licenses/by/4.0/" target="_blank" rel="noopener">CC BY 4.0</a></li>
+              <li><b>Bike</b> <a href="https://sketchfab.com/3d-models/motorcycle-szh2i2-demo-ea5fc0d947ac4dfe90db690f48dba5c7" target="_blank" rel="noopener">Motorcycle SZH2I2 Demo</a> by ChamberSu, <a href="https://creativecommons.org/licenses/by/4.0/" target="_blank" rel="noopener">CC BY 4.0</a></li>
+              <li><b>Helmet</b> <a href="https://sketchfab.com/3d-models/motor-helmet-43e1596b7548478ab4a12ee433cedd5d" target="_blank" rel="noopener">Motor Helmet</a> by Tom Verbeeck, <a href="https://creativecommons.org/licenses/by/4.0/" target="_blank" rel="noopener">CC BY 4.0</a></li>
+              <li><b>Traffic</b> <a href="https://sketchfab.com/3d-models/kiri-10-low-poly-model-7fd6e15785fa4aa9bfd6e31eb7c97ba6" target="_blank" rel="noopener">Kiri ’10</a>, <a href="https://sketchfab.com/3d-models/urban-10-low-poly-model-2866efdfa943484391ef8313768e074d" target="_blank" rel="noopener">Urban ’10</a>, <a href="https://sketchfab.com/3d-models/shvan-92-low-poly-model-09d718c9cf72401b8534d265a06a803f" target="_blank" rel="noopener">Shvan ’92</a> and <a href="https://sketchfab.com/3d-models/lct-3000-07-low-poly-model-3be03b6a43aa41898c9ca806b8787052" target="_blank" rel="noopener">LCT 3000 ’07</a> by Daniel Zhabotinsky, <a href="https://creativecommons.org/licenses/by/4.0/" target="_blank" rel="noopener">CC BY 4.0</a></li>
+              <li><b>Car engine</b> <a href="https://commons.wikimedia.org/wiki/File:Ferrari_458_Italia_with_Fi_Exhaust_-_engine_and_exhaust_sound_(YouTube_bGvBhSWv1dw).opus" target="_blank" rel="noopener">V8 recording</a> by FiExhaust, <a href="https://creativecommons.org/licenses/by/3.0/" target="_blank" rel="noopener">CC BY 3.0</a></li>
+              <li><b>Bike engine</b> <a href="https://commons.wikimedia.org/wiki/File:Honda_S2000_-_engine_and_exhaust_sound_(YouTube_aTd8viYxxnU).opus" target="_blank" rel="noopener">Four-cylinder recording</a> by Y Racing, <a href="https://creativecommons.org/licenses/by/3.0/" target="_blank" rel="noopener">CC BY 3.0</a></li>
+              <li><b>Music</b> <a href="https://youtu.be/MrD05HVGVIQ" target="_blank" rel="noopener">Dimension</a>, <a href="https://youtu.be/0ZUoFPLlVQU" target="_blank" rel="noopener">Sphere</a>, <a href="https://youtu.be/-W52cDdeAuI" target="_blank" rel="noopener">Rock Thing</a> by Creo, <a href="https://creativecommons.org/licenses/by/4.0/" target="_blank" rel="noopener">CC BY 4.0</a>; <a href="https://soundcloud.com/vexento/spark-1" target="_blank" rel="noopener">Spark</a> by Vexento, <a href="https://creativecommons.org/licenses/by/3.0/" target="_blank" rel="noopener">CC BY 3.0</a>; <a href="https://soundcloud.com/argofox/hinkik-explorers" target="_blank" rel="noopener">Explorers</a> by Hinkik (Argofox), <a href="https://creativecommons.org/licenses/by/3.0/" target="_blank" rel="noopener">CC BY 3.0</a>; <a href="https://home96.bandcamp.com/album/resting-state" target="_blank" rel="noopener">8 (Resting State)</a> by HOME, <a href="https://creativecommons.org/licenses/by/4.0/" target="_blank" rel="noopener">CC BY 4.0</a>; <a href="https://opengameart.org/content/cyberpunk-moonlight-sonata" target="_blank" rel="noopener">Cyberpunk Moonlight Sonata</a> by Joth, after Beethoven, <a href="https://creativecommons.org/publicdomain/zero/1.0/" target="_blank" rel="noopener">CC0 1.0</a>; <a href="https://opengameart.org/content/synthwave-to-drive-at-oceanside" target="_blank" rel="noopener">Into the Night</a>, The Cruise, Moonlight, Sunrise by Bogart VGM, <a href="https://creativecommons.org/licenses/by/4.0/" target="_blank" rel="noopener">CC BY 4.0</a>; <a href="https://archive.org/details/Directionless_EP-8295" target="_blank" rel="noopener">Night Owl</a> by Broke For Free, <a href="https://creativecommons.org/licenses/by/3.0/" target="_blank" rel="noopener">CC BY 3.0</a>; <a href="https://www.silvermansound.com/free-music/night-drive" target="_blank" rel="noopener">Night Drive</a> by Shane Ivers, <a href="https://creativecommons.org/licenses/by/4.0/" target="_blank" rel="noopener">CC BY 4.0</a>; <a href="https://incompetech.com/music/royalty-free/index.html?isrc=USUAN1900013" target="_blank" rel="noopener">Raving Energy</a>, <a href="https://incompetech.com/music/royalty-free/index.html?isrc=USUAN2000023" target="_blank" rel="noopener">Neon Laser Horizon</a> by Kevin MacLeod (incompetech.com), <a href="https://creativecommons.org/licenses/by/4.0/" target="_blank" rel="noopener">CC BY 4.0</a>; <a href="https://archive.org/details/Exotica-5081" target="_blank" rel="noopener">La Course</a> by Juanitos, <a href="https://creativecommons.org/licenses/by/2.0/fr/" target="_blank" rel="noopener">CC BY 2.0 FR</a>; <a href="https://archive.org/details/timecrawler82--osaka-lights" target="_blank" rel="noopener">Driving in the Rain</a> by Timecrawler 82, <a href="https://creativecommons.org/licenses/by/4.0/" target="_blank" rel="noopener">CC BY 4.0</a>; <a href="https://opengameart.org/content/zodik-neon-owl" target="_blank" rel="noopener">Neon Owl</a> by Zodik, <a href="https://creativecommons.org/licenses/by/3.0/" target="_blank" rel="noopener">CC BY 3.0</a>; <a href="https://archive.org/details/Komiku-ultra_person_vol1" target="_blank" rel="noopener">Run on the Expressway</a> by Komiku, <a href="https://creativecommons.org/publicdomain/zero/1.0/" target="_blank" rel="noopener">CC0 1.0</a>; <a href="https://archive.org/details/LoyaltyFreakMusic-INSTRUMENTALRBBEATSTOSINGORRAPON" target="_blank" rel="noopener">Sunglasses</a> by Loyalty Freak Music, <a href="https://creativecommons.org/publicdomain/zero/1.0/" target="_blank" rel="noopener">CC0 1.0</a>; <a href="https://opengameart.org/content/midnight-cruiser" target="_blank" rel="noopener">Midnight Cruiser</a> by Zane Little, <a href="https://creativecommons.org/publicdomain/zero/1.0/" target="_blank" rel="noopener">CC0 1.0</a>; <a href="https://opengameart.org/content/night-prowler" target="_blank" rel="noopener">Night Prowler</a> by Section 31, <a href="https://creativecommons.org/publicdomain/zero/1.0/" target="_blank" rel="noopener">CC0 1.0</a>; <a href="https://opengameart.org/content/rhythm-garden" target="_blank" rel="noopener">Rhythm Garden</a> by Congusbongus, <a href="https://creativecommons.org/publicdomain/zero/1.0/" target="_blank" rel="noopener">CC0 1.0</a></li>
+            </ul>
+          </details>
+        </div>
+        <svg class="mark big" viewBox="0 0 809 100" role="img" aria-label="Cruising"><use href="#wordmark" /><path class="streak" d="M0 59.2L769 57.6V62.6L0 60.2z" /></svg>
+        <div class="last"><nav aria-label="Footer"><a href="#experience">Experience</a><a href="#garage">Garage</a><a href="#races">Races</a><a href="#career">Career</a><a href="#logbook">Logbook</a><a href="#about">About</a></nav><small>© 2026 Cruising</small></div>
+      </footer>
+    </div>
+
+    <p id="wait" role="status">Bringing your ride round</p>
+    <p class="sorry lost" role="alert">The rides didn’t arrive. Check your connection, then reload the page.</p>
+    <p class="sorry flat" role="alert">Cruising needs 3D graphics, and this browser has them switched off. Turn on hardware acceleration in its settings, or open the game in another browser.</p>
+
+    <div class="screens">
+      <section class="paused">
+        <h2>Paused</h2>
+        <p id="sofar"></p>
+        <div class="actions"><button id="resume" class="main">Resume</button><button class="main ghost again">Restart</button><button id="shoot" class="main ghost">Photo</button><button class="main ghost" data-binds>Controls</button><a class="main ghost" href="#ride">Change ride</a><a class="main ghost" href="#top">Main menu</a></div>
+        <div class="options">
+          <div id="steering" class="choice" role="group" aria-label="Steering" hidden><span>Steering</span><button data-steer="tilt">Tilt</button><button data-steer="buttons">Buttons</button></div>
+          <div class="choice" role="group" aria-label="Handling"><span>Handling</span><button data-feel="calm">Calm</button><button data-feel="normal">Normal</button><button data-feel="sharp">Sharp</button></div>
+          <div class="choice" role="group" aria-label="Traffic on the road"><span>Traffic</span><button data-crowd="off">Off</button><button data-crowd="light">Light</button><button data-crowd="heavy">Heavy</button></div>
+          <div class="choice for-race" role="group" aria-label="Clock"><span>Clock</span><button data-clock="racing">Racing</button><button data-clock="relaxed">Relaxed</button></div>
+          <div class="choice for-race" role="group" aria-label="Rivals"><span>Rivals</span><button data-level="easy">Easy</button><button data-level="normal">Normal</button><button data-level="hard">Hard</button></div>
+          <div class="choice long for-cruise" role="group" aria-label="Time of day"><span>Time of day</span><button data-hour="night">Night</button><button data-hour="sunrise">Sunrise</button><button data-hour="day">Day</button><button data-hour="sunset">Sunset</button></div>
+          <div class="choice long for-cruise" role="group" aria-label="Weather"><span>Weather</span><button data-sky="auto">As it comes</button><button data-sky="dry">Dry</button><button data-sky="rain">Rainy nights</button></div>
+          <div class="choice long" role="group" aria-label="Music"><span>Music</span><button data-music="off">Off</button><button data-music="quiet">Quiet</button><button data-music="normal">Normal</button><button data-music="loud">Loud</button></div>
+          <div class="choice" role="group" aria-label="Engine and road"><span>Engine &amp; road</span><button data-roar="quiet">Quiet</button><button data-roar="normal">Normal</button><button data-roar="loud">Loud</button></div>
+          <div class="choice long" role="group" aria-label="Radio"><span>Radio</span><button data-radio="all">All</button><button data-radio="neon">Neon FM</button><button data-radio="pulse">Pulse</button><button data-radio="backroads">Backroads</button></div>
+          <div class="choice" role="group" aria-label="My own songs"><span>My own songs</span><button id="own">Choose files</button><input id="pick" type="file" accept="audio/*" multiple hidden /></div>
+          <div class="choice" role="group" aria-label="Picture"><span>Picture</span><button data-picture="sharp">Sharp</button><button data-picture="smooth">Smooth</button></div>
+          <div class="choice" role="group" aria-label="Battery saver"><span>Battery saver</span><button data-saver="off">Off</button><button data-saver="on">On</button></div>
+        </div>
+      </section>
+      <section class="finished">
+        <h2 id="placed">Finished</h2>
+        <ol id="stars"></ol>
+        <dl id="card"></dl>
+        <p id="best"></p>
+        <div class="actions"><button id="restart" class="main again">Restart</button><a id="next" class="main ghost" href="#car-pass">Next</a><a class="main ghost" href="#garage">Garage</a><a class="main ghost" href="#top">Main menu</a></div>
+      </section>
+      <section class="over">
+        <h2>So close</h2>
+        <p id="short"></p>
+        <div class="actions"><button id="retry" class="main again">Restart</button><a class="main ghost" href="#ride">Change ride</a><a class="main ghost" href="#top">Main menu</a></div>
+      </section>
+    </div>
+    <div id="photo" hidden>
+      <p>Drag to look round, scroll or pinch to move in.</p>
+      <label>Time of day <input id="photo-hour" type="range" min="0" max="780" step="2" /></label>
+      <div class="actions"><button id="photo-save" class="main">Save picture</button><button id="photo-done" class="main ghost">Done</button></div>
+    </div>
+    <dialog id="binds" aria-labelledby="binds-title">
+      <form method="dialog">
+        <h2 id="binds-title">Controls</h2>
+        <p>Press a key’s plate, then the key you want there. Each control has two: one for a hand on the arrows, one for a hand on the letters.</p>
+        <div id="bind-rows"></div>
+        <p id="bind-said" role="status"></p>
+        <div class="actions"><button class="main" value="done">Done</button><button type="button" id="bind-reset" class="plain">Back to the usual keys</button></div>
+      </form>
+    </dialog>
+    <p id="say" role="status"></p>
+    <script type="module" src="/src/main.ts"></script>
+  </body>
+</html>
