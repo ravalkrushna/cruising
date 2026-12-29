@@ -20,6 +20,7 @@ bun run dev      # http://localhost:5174
 bun run build    # typecheck and bundle; use this to verify, not tsc alone
 bun test         # roads, controls, handling, traffic, steering on screen, race rules, difficulty of both rides in every race
 node scripts/photos.mjs [names] [--draft]   # retake the landing photographs; needs the dev server and Chrome
+node scripts/firstdrive.mjs [url]   # a newcomer's first drive on two phones and a laptop: does every control answer? Run it after a change to #wait, #touch or ui/input.ts, and on the live site
 ```
 
 Nobody is asked for a name and nothing about a player is stored or sent (removed on 2026-12-28, at the user's wish, before hosting: the game
@@ -107,7 +108,7 @@ No React on purpose: the UI is one page and a few overlays, and what changes doe
 - **Paint** (`game/paints.ts`): eight colours for either ride, and three that race stars open (Molten gold 3, Chameleon 9, Aurora 18), which change colour with the angle (`flip`). Kept as
   `cruising.paint.*`. `model.wear(coat)` changes it. The garage's pictures are live:
   `scene/studio.ts` is a dark room with its own copies of the rides, drawn on the game's canvas and copied onto each card (`develop()` in `main.ts`), one a frame, the chosen
-  one turning. The photographs show until then, and where there is no 3D.
+  one turning. The photographs show until then, and where there is no 3D. Whatever a card has to say, about a body or a locked colour, goes to one line with room kept for it (`say()` in `ui/landing.ts`), so nothing under it moves.
 - **The ghost** (`game/ghost.ts`, `scene/ghost.ts`): a race is written down ten times a second; the best finish with each ride is kept as text of about 20 KB (`cruising.ghost.*`), in this
   browser only, and drives beside you next time, with your lead called out at every gate. A replay to watch was left out on purpose: the user doesn't want drives stored for now.
 - **Weather** is `game/weather.ts` too: showers on an endless drive, by night only, the first clearing into the sunrise. Storm Bay is always wet, the other races are dry. `U.uRain` (0 to 1) drives the streaks (`buildRain`), the clouds, the stars and the sound; lightning (`strike()`: a fork from `buildBolt()`, `uFlash` in the clouds, thunder after it) comes now and then, and once at GO on Storm Bay. In rain at night sky and fog turn grey together, or the far hills stay violet.
@@ -138,7 +139,7 @@ No React on purpose: the UI is one page and a few overlays, and what changes doe
 - **Tilt steering, phones only** (`ui/tilt.ts`): the angle of the line between the two hands steers, so sitting up or lying back
   makes no difference. It is on by default for a phone and the pause menu switches it (`cruising.tilt`). `body.tilt` hides the arrows,
   and only once the sensor has answered; a phone that never answers keeps its buttons. Browsers give the sensor to secure (https) pages
-  only, and an iPhone asks first, which must come from a tap, so the tap on a drive link asks. `REST` and `FULL` are the numbers to
+  only, and an iPhone asks first (Chrome too, by now), which must come from a tap, so the tap on a drive link asks. That is wired above `await wanted`: below it, the first drive was never asked for. `REST` and `FULL` are the numbers to
   tune on a real phone; it has only met a simulated sensor so far. A tilting thumb touches nothing, so the screen is kept awake (`stayAwake`).
   Inside a claude.ai artifact the sensor is blocked until the artifact declares `motion` (ours does) and the visitor agrees. Its packed page
   has a small script for that, which the source does not: on a phone with tilt on, `claude.use('permissions')`, and if `state('motion')` is
@@ -333,6 +334,9 @@ And the fun:
 the clock but not win, a timid one runs out of time.
 
 ## Traps
+
+- **Inside a hidden parent say `visibility: inherit`, never `visible`.** A child that is visible by itself stays there for the finger, unseen: the Drive button of the loading page lay over the arrows (and, with tilt, over the
+  brake) through everybody's first drive on a phone (2026-12-29). Looking at pictures showed nothing; `scripts/firstdrive.mjs` asks what lies under the thumb.
 
 - **From the bike's nose the headlamp's fog cone is off** (`aimHeadlights(model, 0)`): the camera sits inside it, and where the cone cut the road there was a dark ring.
 

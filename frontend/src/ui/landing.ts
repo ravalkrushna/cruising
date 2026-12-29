@@ -228,6 +228,10 @@ export function buildLanding(painted: (id: RideId, coat: Coat) => void, signed: 
     let from: number | null = null // where a hand has hold of it
     const card: Card = { id, canvas, turn: id === 'car' ? 2.5 : 3.8, stale: true, get spinning() { return p.checked && from === null } }
 
+    /** What there is to say about a choice, all in one place beside the bodies: what the one worn is like, or what a locked colour asks for. */
+    const says = document.createElement('output')
+    const say = (words = getStyle(id).says) => void (says.textContent = words)
+
     // Paint. Painting a ride picks it too: nobody paints the one they are not taking.
     const pots = ride.querySelector<HTMLElement>('.paints')!
     pots.ariaLabel = `Paint for the ${id}`
@@ -237,6 +241,7 @@ export function buildLanding(painted: (id: RideId, coat: Coat) => void, signed: 
       const have = allStars()
       for (const b of pots.querySelectorAll<HTMLElement>('[data-needs]')) b.toggleAttribute('data-shut', have < Number(b.dataset.needs))
       name.textContent = now.name
+      say()
       for (const b of pots.querySelectorAll('button')) b.setAttribute('aria-pressed', String(b.title === now.name))
       card.stale = true
     }
@@ -254,8 +259,7 @@ export function buildLanding(painted: (id: RideId, coat: Coat) => void, signed: 
       b.addEventListener('click', () => {
         const have = allStars()
         if (have < stars) {
-          name.textContent = `${title}: ${stars} stars. You have ${have}.`
-          return
+          return say(`${title} opens with ${stars} race stars. You have ${have}.`)
         }
         store.set(paintKey(id), title)
         pick(id)
@@ -278,7 +282,6 @@ export function buildLanding(painted: (id: RideId, coat: Coat) => void, signed: 
       pots.ariaLabel = `${label} for the ${id}`
       const what = document.createElement('span')
       what.textContent = label
-      const said = document.createElement('output')
       const mark = () => {
         const now = list.find((x) => x.name === store.get(key)) ?? list[0]
         const km = getLog().metres / 1000
@@ -286,7 +289,7 @@ export function buildLanding(painted: (id: RideId, coat: Coat) => void, signed: 
           b.setAttribute('aria-pressed', String(b.title === now.name))
           b.toggleAttribute('data-shut', km < Number(b.dataset.km ?? 0))
         }
-        said.textContent = ''
+        say()
         card.stale = true
       }
       pots.append(what)
@@ -305,8 +308,7 @@ export function buildLanding(painted: (id: RideId, coat: Coat) => void, signed: 
         b.addEventListener('click', () => {
           const driven = getLog().metres / 1000
           if (driven < km) {
-            said.textContent = `${title}: drive ${km} km. You have ${driven.toFixed(0)}.`
-            return
+            return say(`${title} ${label.toLowerCase()} open after ${km} km on the road. You have ${driven.toFixed(0)}.`)
           }
           store.set(key, title)
           pick(id)
@@ -315,7 +317,6 @@ export function buildLanding(painted: (id: RideId, coat: Coat) => void, signed: 
         })
         pots.append(b)
       }
-      pots.append(said)
       extras.append(pots)
       mark()
       refresh.push(mark)
@@ -345,11 +346,10 @@ export function buildLanding(painted: (id: RideId, coat: Coat) => void, signed: 
     bodies.ariaLabel = `Body of the ${id}`
     const label = document.createElement('span')
     label.textContent = 'Body'
-    const says = document.createElement('output')
     const wearing = () => {
       const now = getStyle(id)
       for (const b of bodies.querySelectorAll('button')) b.setAttribute('aria-pressed', String(b.dataset.body === now.id))
-      says.textContent = now.says
+      say()
     }
     bodies.append(label)
     for (const style of STYLES[id]) {

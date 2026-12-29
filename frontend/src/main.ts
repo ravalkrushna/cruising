@@ -100,6 +100,41 @@ for (const [what, { get, set }] of Object.entries({ level: LEVEL, light: LIGHT, 
   })
 }
 
+// ---- Tilting to steer, on phones only ---------------------------------------------------------
+
+const TILT = 'cruising.tilt'
+const tilt = buildTilt($('#tilt'), (on) => {
+  document.body.classList.toggle('tilt', on)
+  press('steer', on ? 'tilt' : 'buttons')
+})
+let tilting = phone
+try {
+  tilting &&= localStorage.getItem(TILT) !== 'off'
+} catch {} // private windows may refuse
+$('#steering').hidden = !phone
+press('steer', 'buttons')
+onPress('steer', async (how) => {
+  tilting = how === 'tilt'
+  tilt.listen(false)
+  if (tilting && (!tilt.asks() || (await tilt.ask()))) tilt.listen(true)
+  try {
+    localStorage.setItem(TILT, tilting ? 'on' : 'off')
+  } catch {}
+  // A phone without the sensor, or one that was told no, says nothing at all.
+  if (tilting) setTimeout(() => tilting && !document.body.classList.contains('tilt') && ($('#steering span').textContent = 'This phone won’t share its tilt'), 1000)
+})
+// An iPhone shares its tilt only after asking, and so does Chrome by now. It may be asked only from a tap: the one that starts a drive, so this has to listen before any 3D is there.
+addEventListener('click', (e) => {
+  if (!tilting || !tilt.asks()) return
+  const link = (e.target as Element).closest<HTMLAnchorElement>('a[href^="#car"], a[href^="#bike"]')
+  if (!link && !(e.target as Element).closest('.again, #resume')) return
+  if (link) e.preventDefault() // the drive waits for the answer
+  void tilt.ask().then((yes) => {
+    if (link) location.hash = link.hash
+    else if (yes) tilt.listen(true)
+  })
+}, true)
+
 // A ride chosen before everything has arrived starts as soon as it has; until then, say so.
 const wait = () => {
   const chosen = driveOf(location.hash)
@@ -755,41 +790,6 @@ onPress('crowd', (how) => {
   others.update(traffic.cars)
   stale = true
 })
-
-// ---- Tilting to steer, on phones only ---------------------------------------------------------
-
-const TILT = 'cruising.tilt'
-const tilt = buildTilt($('#tilt'), (on) => {
-  document.body.classList.toggle('tilt', on)
-  press('steer', on ? 'tilt' : 'buttons')
-})
-let tilting = phone
-try {
-  tilting &&= localStorage.getItem(TILT) !== 'off'
-} catch {} // private windows may refuse
-$('#steering').hidden = !phone
-press('steer', 'buttons')
-onPress('steer', async (how) => {
-  tilting = how === 'tilt'
-  tilt.listen(false)
-  if (tilting && (!tilt.asks() || (await tilt.ask()))) tilt.listen(true)
-  try {
-    localStorage.setItem(TILT, tilting ? 'on' : 'off')
-  } catch {}
-  // A phone without the sensor, or one that was told no, says nothing at all.
-  if (tilting) setTimeout(() => tilting && !document.body.classList.contains('tilt') && ($('#steering span').textContent = 'This phone won’t share its tilt'), 1000)
-})
-// An iPhone shares its tilt only after asking, and may ask only from a tap: the one that starts a drive.
-addEventListener('click', (e) => {
-  if (!tilting || !tilt.asks()) return
-  const link = (e.target as Element).closest<HTMLAnchorElement>('a[href^="#car"], a[href^="#bike"]')
-  if (!link && !(e.target as Element).closest('.again, #resume')) return
-  if (link) e.preventDefault() // the drive waits for the answer
-  void tilt.ask().then((yes) => {
-    if (link) location.hash = link.hash
-    else if (yes) tilt.listen(true)
-  })
-}, true)
 
 // Steered by tilt, a phone may go untouched for minutes, and would put itself to sleep in the middle of a bend.
 let lock: Promise<WakeLockSentinel | void> = Promise.resolve()
@@ -1535,10 +1535,10 @@ function develop(card: Card, real: number) {
   look.uSpeed.value = look.uBurn.value = 0
   renderer.toneMappingExposure = EXPOSURE
   render(room!.scene, room!.camera)
-  // The middle of the picture, in the shape of the card. A flat card comes closer, so that the ride fills it as well.
+  // The middle of the picture, in the shape of the card. A flat card comes closer, so that the ride fills it as well: the car, being low, closer than the bike.
   const { width: w, height: h } = canvas
   const shape = to.clientWidth / to.clientHeight
-  const tall = Math.min(h, w / 1.6) * THREE.MathUtils.clamp(1.6 / shape, 0.74, 1)
+  const tall = Math.min(h, w / 1.6) * THREE.MathUtils.clamp(1.6 / shape, id === 'car' ? 0.54 : 0.74, 1)
   const height = Math.round(Math.min(to.clientHeight * Math.min(devicePixelRatio, 2), tall))
   const width = Math.round(height * shape)
   if (to.width !== width || to.height !== height) Object.assign(to, { width, height })
@@ -1626,7 +1626,7 @@ function draw(dt: number, real = dt, keys = NONE) {
 
   // A race is counted in; a cruise is under way while the camera is still coming round.
   const opening = state === 'countdown' || state === 'loading' || (state === 'race' && mode === 'endless' && clock < 3)
-  document.body.classList.toggle('hello', opening)
+  document.body.classList.toggle('hello', opening && mode === 'endless') // over a race's count neither could be read
   if (opening) rig.chase(car, dt, Math.max(1 - clock / (COUNT * 3), 0), model.body)
   else if (state === 'race') rig.chase(car, dt, 0, model.body)
   else rig.orbit(car, clock)
