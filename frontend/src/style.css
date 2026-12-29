@@ -568,3 +568,6 @@ body:not(.show-keys) #tail.on { opacity: 1; }
   .options .choice button { min-width: 0; margin-left: 6px; padding: 0 7px; font-size: 15px; }
   .options .long { grid-column: 1 / -1; }
 }
+
+/* ?stats: what this device makes of the game. */
+#stats { position: fixed; z-index: 9; left: 8px; top: calc(var(--top) + 96px); margin: 0; padding: 6px 9px; max-width: 92vw; white-space: pre-wrap; background: rgb(0 0 0 / 0.72); color: #7dffd8; font: 12px/1.35 ui-monospace, Menlo, monospace; pointer-events: none; }

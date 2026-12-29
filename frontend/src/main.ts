@@ -1251,11 +1251,28 @@ try {
 } catch {}
 addEventListener('scroll', () => (scrolled = performance.now()), { passive: true })
 
+/**
+ * ?stats in the address shows what this device makes of the game: frames a second, the worst frame of the last second, the
+ * size the picture is drawn at and the graphics chip. For somebody with a slow phone to send a picture of.
+ */
+const stats = /[?&]stats\b/.test(location.search) ? document.body.appendChild(Object.assign(document.createElement('pre'), { id: 'stats' })) : null
+let worst = 0
+const chip = (() => {
+  try {
+    const gl = renderer.getContext()
+    const named = gl.getExtension('WEBGL_debug_renderer_info')
+    return named ? String(gl.getParameter(named.UNMASKED_RENDERER_WEBGL)) : 'chip not named'
+  } catch {
+    return 'chip not named'
+  }
+})()
+
 function frame(now: number) {
   requestAnimationFrame(frame)
   // Nobody drives the landing page's film or the end screens, so on battery they run at film speed.
   const driving = state === 'race' || state === 'countdown'
   if (saver && now - last < 1000 / (driving ? 60 : 30) - 4) return
+  if (last) worst = Math.max(worst, now - last)
   const real = Math.min((now - last) / 1000, 0.05)
   last = now
   input.poll()
@@ -1283,6 +1300,10 @@ function frame(now: number) {
   frames++
   if (now - windowStart > 1000) {
     const fps = (frames * 1000) / (now - windowStart)
+    if (stats) {
+      stats.textContent = `${fps.toFixed(0)} fps, worst frame ${worst.toFixed(0)} ms\n${view.width}x${view.height} drawn for a ${Math.round(innerWidth * devicePixelRatio)}x${Math.round(innerHeight * devicePixelRatio)} screen, level ${quality.level}\n${[phone && 'phone', saver && 'saver', stills && 'photos', state].filter(Boolean).join(', ')}\n${chip}`
+      worst = 0
+    }
     if (now < fair || document.hidden || (saver && !driving)) quality.skip()
     else if (quality.judge(fps)) resize()
     frames = 0
