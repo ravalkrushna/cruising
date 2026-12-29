@@ -89,7 +89,8 @@ let sign = () => {} // until there are plates
 renderer.toneMapping = THREE.ACESFilmicToneMapping
 const EXPOSURE = 1.12
 renderer.toneMappingExposure = EXPOSURE
-renderer.shadowMap.enabled = true
+// A phone goes without cast shadows: each light that casts them draws the whole scene once more, every frame.
+renderer.shadowMap.enabled = !phone
 renderer.shadowMap.type = THREE.PCFShadowMap
 
 initShared(phone)
@@ -165,7 +166,7 @@ const particles = buildParticles(scene, PX)
 const rig = buildCamera(calm)
 const film = buildFilm(rig.camera, models, calm)
 
-const picture = buildPicture(renderer)
+const picture = buildPicture(renderer, phone)
 const { view, look } = picture
 
 function render(what: THREE.Scene = scene, camera = rig.camera) {
@@ -191,7 +192,8 @@ async function warmUp() {
 const STEPS: [number, number][] = [[1, 4], [1, 0], [0.92, 0], [0.85, 0], [0.72, 0], [0.6, 0], [0.5, 0]]
 /** A phone's picture is small already and its chip weak, so there smoothness still decides. */
 const SHARP = phone ? Infinity : 2
-const quality = buildQuality(STEPS.length - 1, SHARP)
+// A phone never goes below 60% of its width: players took anything less for broken graphics.
+const quality = buildQuality(phone ? 4 : STEPS.length - 1, SHARP)
 /** On battery: no smoothing in the scene, and never more than 60 frames a second. Never fewer pixels: that is a blurred game. */
 let saver = false
 /** Something changed that a picture standing still has to show. */
@@ -200,7 +202,7 @@ function resize() {
   const w = innerWidth
   const h = innerHeight
   const [part, samples] = STEPS[Math.min(quality.level + +(saver || devicePixelRatio >= 1.5), STEPS.length - 1)]
-  const scale = Math.min(devicePixelRatio, 2, Math.sqrt((phone ? 1.6e6 : 6e6) / (w * h))) * part
+  const scale = Math.min(devicePixelRatio, 2, Math.sqrt((phone ? 1.3e6 : 6e6) / (w * h))) * part
   stale = true
   renderer.setPixelRatio(scale)
   renderer.setSize(w, h, false)
@@ -1230,6 +1232,25 @@ let windowStart = 0
 /** Until then the page or a road is still arriving, and slow seconds say nothing about the computer. Judged by them, every drive began blurred. */
 let fair = 0
 
+/** The landing page's film, on a phone: when the page was last scrolled, how the film is running, and whether it has been given up. */
+let scrolled = 0
+let filmFrames = 0
+let filmSince = 0
+let slowFilm = 0
+let stills = false
+const STILLS = 'cruising.stills'
+function standStill() {
+  stills = true
+  document.body.classList.add('still')
+  try {
+    localStorage.setItem(STILLS, '1')
+  } catch {}
+}
+try {
+  if (localStorage.getItem(STILLS)) standStill()
+} catch {}
+addEventListener('scroll', () => (scrolled = performance.now()), { passive: true })
+
 function frame(now: number) {
   requestAnimationFrame(frame)
   // Nobody drives the landing page's film or the end screens, so on battery they run at film speed.
@@ -1270,9 +1291,22 @@ function frame(now: number) {
   if (state === 'landing') {
     show(real)
     // Most of the page covers the canvas. Draw only while a section shows it.
-    const reel = landing.reel()
-    if (!reel || paused) return
+    const reel = stills ? null : landing.reel()
+    // A thumb moving the page comes before the film behind it.
+    if (!reel || paused || (phone && now - scrolled < 220)) {
+      filmFrames = 0
+      filmSince = now
+      return
+    }
     roll(reel, real)
+    // A phone that cannot play the film shows the photographs instead, now and on its next visits.
+    filmFrames++
+    if (now - filmSince > 1500) {
+      slowFilm = now > fair - 5000 && (filmFrames * 1000) / (now - filmSince) < 17 ? slowFilm + 1 : 0 // any device: a laptop that old is as badly off
+      filmFrames = 0
+      filmSince = now
+      if (slowFilm >= 2) standStill()
+    }
     stale = Number(canvas.style.opacity) < 0.95 // don't stop halfway through a fade
   } else if (!paused) now < lit ? draw(0, real) : advance(real)
   else audio.update(car, 0, false, 0)
@@ -1302,7 +1336,7 @@ function hour() {
 /** Everything that follows from where the camera is. */
 function settle(real: number) {
   rig.camera.updateMatrixWorld()
-  worlds.follow(rig.camera.position)
+  worlds.follow(rig.camera.position, phone ? 850 : 1200)
   daylight.set(hour(), real)
   daylight.follow(car.x, models[rideId].group.position.y, car.z, car.h)
   aimSky(rig.camera, sky)
@@ -1361,13 +1395,14 @@ function show(real: number) {
   }
   if (!ready) return
   // One a frame is enough: the chosen one turns, the other stands still.
-  const card = seen.find((c) => c.stale) ?? seen.find((c) => c.spinning && !calm)
+  // On a phone the chosen ride stands still: turning it is a frame of 3D every frame, under a thumb that is trying to scroll.
+  const card = seen.find((c) => c.stale) ?? seen.find((c) => c.spinning && !calm && !phone)
   if (card) develop(card, real)
 }
 
 function develop(card: Card, real: number) {
   const { canvas: to, id } = card
-  if (card.spinning && !calm) card.turn += real * 0.32
+  if (card.spinning && !calm && !phone) card.turn += real * 0.32
   card.stale = false
   room!.wear(id, coats[id])
   room!.dress(id, styles[id].id)

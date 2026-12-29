@@ -228,6 +228,12 @@ In dev, `window.game` gives the car, race and camera; `game.put(2700, 40)` drops
   Each is one lap of the same 16,560 m with turns that add up to nothing, its towns clear of the join; the tests in `game.test.ts` hold every one of them to that and drive both rides round each.
 - **A way home from the road**: "Main menu" in the pause menu and on both end screens is a plain link to `#top`.
 
+- **Phones, after the first people tried the live game (2026-12-29).** A video from an Android phone showed the landing page itself stuttering: the film behind it
+  was a frame every second or two, and scrolling waited for it. So: while the page is being scrolled on a phone the film is not drawn; a film that runs under 17 frames
+  a second for three seconds is given up for photographs (`standStill()` in `main.ts`, `body.still`, remembered as `cruising.stills`); the garage's ride does not turn on a
+  phone. And driving on a phone has a lighter picture: no cast shadows (each light that casts them draws the scene once more), no FXAA pass, a smaller glow, 850 m of
+  scenery, and never less than 60% of the width. None of this could be measured on a slow Android phone from here: ask whoever reported it.
+
 ## The endless road
 
 - It is one lap of 16,560 m whose end lies exactly where the next lap's start does: same direction, height and slope.

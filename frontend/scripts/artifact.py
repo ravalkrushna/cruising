@@ -20,6 +20,7 @@ assert n and 'import.meta' not in js and '</script' not in js
 names=[p.name for p in sorted(A.glob('*.glb')) if p.name in js]
 models=','.join(f'"{n}":"{b64(n)}"' for n in names)
 page,k=re.subn(r'\s*<script type="module"[^>]*></script>','',page); assert k==1
+page,k=re.subn(r'\s*<link rel="preload" as="font"[^>]*>','',page); assert k==1 # the fonts are inside the page here
 page,k=re.subn(r'\s*<link rel="stylesheet"[^>]*>',lambda m:'\n<style>'+css+'</style>',page); assert k==1
 assert page.count('</body>')==1
 page=page.replace('</body>',MOTION+'\n<script type="module">{const G={'+models+'},'+GLUE+'\n'+js+'</script>\n</body>')

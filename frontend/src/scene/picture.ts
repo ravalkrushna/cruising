@@ -84,7 +84,8 @@ const finishing = {
 /** The glow is worked out on about this many pixels whatever the screen, so it looks the same on all of them and stays cheap. */
 const GLOW = 1.2e6
 
-export function buildPicture(renderer: THREE.WebGLRenderer) {
+/** lite: a phone. Its screen is dense enough to go without the pass that smooths edges, and its glow is worked out on fewer pixels. */
+export function buildPicture(renderer: THREE.WebGLRenderer, lite = false) {
   const plain = { depthBuffer: false, generateMipmaps: false }
   // Only the scene is multisampled, and nobody reads its depth.
   const view = new THREE.WebGLRenderTarget(1, 1, { type: THREE.HalfFloatType, resolveDepthBuffer: false })
@@ -142,15 +143,18 @@ export function buildPicture(renderer: THREE.WebGLRenderer) {
       scene3d(scene, camera)
       pass(shrink, less)
       bloom.render(renderer, less, less, 0, false)
-      pass(grade, graded)
-      pass(finish, null)
+      if (lite) pass(grade, null)
+      else {
+        pass(grade, graded)
+        pass(finish, null)
+      }
     },
     size(w: number, h: number, samples: number) {
       if (view.samples !== samples) view.dispose()
       view.samples = samples
       view.setSize(w, h)
       graded.setSize(w, h)
-      const k = Math.min(1, Math.sqrt(GLOW / (w * h)))
+      const k = Math.min(1, Math.sqrt((lite ? 0.45e6 : GLOW) / (w * h)))
       less.setSize(Math.round(w * k), Math.round(h * k))
       bloom.setSize(less.width, less.height)
       shrink.uniforms.uTexel.value.set(1 / less.width, 1 / less.height)

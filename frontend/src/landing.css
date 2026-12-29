@@ -441,3 +441,8 @@ footer .big { width: 100%; margin: clamp(60px, 10vw, 150px) 0 clamp(30px, 4vw, 6
 @media (min-width: 1000px) and (min-height: 600px) { :where(#landing) label .photo { height: clamp(170px, 100svh - 610px, 38svh); } }
 
 #cruise-says { flex-basis: 100%; margin: 0 0 6px; color: var(--soft); min-height: 1lh; }
+
+/* A phone that cannot play the films shows photographs in their windows instead (main.ts, standStill). */
+.still .poster { opacity: 1; }
+.still .banner { background: url(./photos/finish.webp) center / cover; }
+.still .finale { background: url(./photos/bay.webp) center / cover; }
