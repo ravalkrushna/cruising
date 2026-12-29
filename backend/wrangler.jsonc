@@ -1,5 +1,5 @@
 {
-  // One free Worker that serves the built game and nothing else: there is no code here, and nothing is stored about anybody.
+  // One free Worker that serves the built game and nothing else: there is no code here, and nothing is stored about anybody. (Visits are counted by a script in the page: see CLAUDE.md.)
   "name": "play",
   "compatibility_date": "2026-12-01",
   "assets": { "directory": "../frontend/dist" },

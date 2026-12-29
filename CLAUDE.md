@@ -25,6 +25,8 @@ node scripts/photos.mjs [names] [--draft]   # retake the landing photographs; ne
 Nobody is asked for a name and nothing about a player is stored or sent (removed on 2026-12-28, at the user's wish, before hosting: the game
 is meant for young players too). Records, settings and the number plate's text live in the player's own browser. `backend/` is now only
 the host: a Cloudflare Worker with no code that serves `frontend/dist`. The old name service is in the Trash as `cruising-name-service-2026-12-28`.
+The one thing counted is visits (2026-12-29, at the user's wish): Cloudflare Web Analytics, free, no cookies, nobody followed, and the page's last line says so. Its script stands at the end of `index.html` and loads at the live address
+only, after everything else. It counts page openings, not drives (`spa: false`: every drive is a `#` link), and not whoever blocks it, as Brave does. The numbers: dash.cloudflare.com, Observability, Analytics, Web analytics.
 
 It is online, for free, at https://play.cruising-game.workers.dev (the user's own Cloudflare account, a Worker called `play`). To put a new version there: `cd backend && bun run deploy`; on another computer `bun install && bunx wrangler login` first. Nothing on that account may ever cost anything.
 

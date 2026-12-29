@@ -306,7 +306,7 @@
           </details>
         </div>
         <svg class="mark big" viewBox="0 0 809 100" role="img" aria-label="Cruising"><use href="#wordmark" /><path class="streak" d="M0 59.2L769 57.6V62.6L0 60.2z" /></svg>
-        <div class="last"><nav aria-label="Footer"><a href="#experience">Experience</a><a href="#garage">Garage</a><a href="#races">Races</a><a href="#career">Career</a><a href="#logbook">Logbook</a><a href="#about">About</a></nav><small>© 2026 Cruising</small></div>
+        <div class="last"><nav aria-label="Footer"><a href="#experience">Experience</a><a href="#garage">Garage</a><a href="#races">Races</a><a href="#career">Career</a><a href="#logbook">Logbook</a><a href="#about">About</a></nav><small>© 2026 Cruising. Visits are counted, without names or cookies.</small></div>
       </footer>
     </div>
 
@@ -390,5 +390,16 @@
     </dialog>
     <p id="say" role="status"></p>
     <script type="module" src="/src/main.ts"></script>
+    <!-- Counts visits, at the live address only: Cloudflare Web Analytics, free, without cookies or names. It comes after everything else, so the game never waits for it. -->
+    <script>
+      if (location.hostname === 'play.cruising-game.workers.dev')
+        addEventListener('load', () => {
+          const count = document.createElement('script')
+          count.type = 'module'
+          count.src = 'https://static.cloudflareinsights.com/beacon.min.js'
+          count.dataset.cfBeacon = '{"token": "b03bf92d78df4e918bf1ec9c6de0967b", "spa": false}'
+          document.body.append(count)
+        })
+    </script>
   </body>
 </html>
