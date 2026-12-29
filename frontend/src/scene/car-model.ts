@@ -3,7 +3,8 @@ import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js'
 import { carCockpit } from './cockpit'
 import type { Coat } from '../game/paints'
 import type { Pieces } from './load'
-import { buildKit, chassis, plate, spring, type RideModel } from './parts'
+import { buildKit, chassis, plate, spring, thin, type RideModel } from './parts'
+import { simple } from './shared'
 
 // The shape comes from assets/car.glb (see scripts/models). Its nose points to -Z, the tyres touch y = 0, in metres.
 const R = 0.384
@@ -22,6 +23,26 @@ function withoutWheel(geo: THREE.BufferGeometry) {
   const rest = geo.clone()
   rest.setIndex(kept)
   return rest
+}
+
+/** A car to be seen from afar, made once for all the rivals: no seats, no brakes, wheels that stand still. By finish; of the wheels there are the dark 'tyres' and the bright 'rims'. */
+let afar: Map<string, THREE.BufferGeometry> | null = null
+function fromAfar(pieces: Pieces) {
+  if (afar) return afar
+  afar = new Map()
+  const round: Record<'tyres' | 'rims', THREE.BufferGeometry[]> = { tyres: [], rims: [] }
+  for (const [name, { at, shapes }] of pieces)
+    for (const [finish, { geo }] of shapes) {
+      if (name === 'body') {
+        if (['paint', 'accent', 'glass', 'trim', 'head', 'signal', 'tail'].includes(finish)) afar.set(finish, thin(geo, 0.05))
+      } else if (/rubber|tread|spokes|rim/.test(finish)) {
+        const part = thin(geo, finish === 'rim' ? 0.03 : 0.05).translate(at.x, at.y, at.z)
+        for (const map of Object.keys(part.attributes)) if (map.startsWith('uv')) part.deleteAttribute(map)
+        round[finish === 'rim' ? 'rims' : 'tyres'].push(part)
+      }
+    }
+  for (const [name, parts] of Object.entries(round)) afar.set(name, mergeGeometries(parts)!)
+  return afar
 }
 
 /** mine is the player's own, with a cockpit to sit in. */
@@ -71,6 +92,7 @@ export function buildCar(env: THREE.Texture, pieces: Pieces, coat: Coat, mine = 
   ;(FINISH.tread as THREE.MeshStandardMaterial).normalMap = pieces.get('wheel-front-left')!.shapes.get('tread')!.look.normalMap
 
   const wheels: { hub: THREE.Group; spin: THREE.Group; front: boolean }[] = []
+  let shellPart = new THREE.Group()
   for (const [name, { at, shapes }] of pieces) {
     const part = new THREE.Group()
     for (const [finish, { geo }] of shapes) {
@@ -79,7 +101,7 @@ export function buildCar(env: THREE.Texture, pieces: Pieces, coat: Coat, mine = 
       part.add(new THREE.Mesh(inside ? withoutWheel(geo) : geo, FINISH[finish]))
     }
     if (name === 'body') {
-      body.add(part)
+      body.add((shellPart = part))
       continue
     }
     // Wheels stay on the road while the body leans. A caliper steers with its wheel but doesn't turn.
@@ -134,6 +156,20 @@ export function buildCar(env: THREE.Texture, pieces: Pieces, coat: Coat, mine = 
   seat?.show(false)
   let seated = false
 
+  // A rival's lighter body, and what it stands in for.
+  const near: THREE.Object3D[] = []
+  const light: THREE.Object3D[] = []
+  if (!mine && simple) {
+    near.push(shellPart, ...wheels.map((w) => w.hub)) // what is bolted on is few triangles, and gives the car its outline: it stays
+    for (const [finish, geo] of fromAfar(pieces)) {
+      const wheel = finish === 'tyres' ? rubber : finish === 'rims' ? FINISH.rim : null
+      const mesh = new THREE.Mesh(geo, wheel ?? FINISH[finish])
+      mesh.visible = false
+      ;(wheel ? group : body).add(mesh) // wheels stay on the road while the body leans
+      light.push(mesh)
+    }
+  }
+
   const roll = spring(110, 8)
   const pitch = spring(95, 7)
   const heave = spring(160, 11)
@@ -151,6 +187,11 @@ export function buildCar(env: THREE.Texture, pieces: Pieces, coat: Coat, mine = 
       wing.visible = style !== 'gt' // the fixed one takes its place
     },
     sign,
+    far(on) {
+      if (!light.length || light[0].visible === on) return
+      for (const o of light) o.visible = on
+      for (const o of near) o.visible = !on
+    },
     aboard(on) {
       seated = on
       seat?.show(on)

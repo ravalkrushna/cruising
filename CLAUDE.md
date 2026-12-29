@@ -146,8 +146,7 @@ No React on purpose: the UI is one page and a few overlays, and what changes doe
 - **The picture** is made in `scene/picture.ts`: the scene, a glow worked out on a small copy, then one pass for tone, sharpening and grain, and FXAA. It is drawn at every
   pixel the screen has (up to 6 million, 1.6 on a phone); a dense screen needs no multisampling on top. `scene/shops.ts` paints the shops and rooms behind the windows onto one sheet at the start,
   and the façades and the wet road both read it, so a puddle shows the shop that is there.
-- `scene/quality.ts` shrinks the picture on slow computers, in small steps, and tries the better one again after 15 smooth seconds. Seconds in which the page or a road
-  is still loading don't count (`fair` in `main.ts`). Chrome itself limits pages to 30 frames a second below 20% battery; that is not a slow computer, and it knows the difference.
+- `scene/quality.ts` fits the picture to the computer, see "It must run well at 30" below. Seconds in which the page or a road is still loading don't count (`fair` in `main.ts`).
 
 In dev, `window.game` gives the car, race and camera; `game.put(2700, 40)` drops the ride at 2700 m doing 40 m/s.
 
@@ -173,9 +172,8 @@ In dev, `window.game` gives the car, race and camera; `game.put(2700, 40)` drops
 - **Radio**: every song is on exactly one station (`STATIONS` in `ui/tracks.ts`, a test checks); "All" is the shuffle as it was.
 - **Photo mode** (`openPhoto()` in `main.ts`, from the pause menu): the drive stands still, `pose()` puts the camera on a sphere round the ride and lights it by `shot.hour`.
   Saving draws once more and reads the canvas in the same task, since the buffer is not kept.
-- **Sharpness comes before smoothness** (`scene/quality.ts`, `keep`): on a desktop the picture is never drawn under 85% of its width unless the rate falls under 30.
-  An M4 in macOS Low Power Mode draws the full picture at about 37 frames a second, nearly all of it the scene's own shaders at 4.9 million pixels; judged by
-  smoothness alone it was shown at 60%. `game.quality.pin(level)` in dev holds a level for measuring.
+- An M4 in macOS Low Power Mode draws the full picture at about 37 frames a second, nearly all of it the scene's own shaders at 4.9 million pixels.
+  `game.quality.pin(level)` in dev holds a rung for measuring.
 
 - **Rivals wait for a slow driver, the back of the grid soonest** (`wait` in `traffic.ts`): each slows its clock by how far it is further ahead than it means to be, the
   last two much more readily and further than the first two. Before, every rival stopped slowing at 86%, which is still faster than a careful driver, so that driver
@@ -212,8 +210,7 @@ In dev, `window.game` gives the car, race and camera; `game.put(2700, 40)` drops
 - **"Blurry" was a flat picture, not a soft one.** At every pixel of the screen the day was still grey haze from kerb to horizon. The grade in `scene/picture.ts` now ends
   with a film curve (darks down, lights up), more colour, a harder sharpen, a deeper vignette, less of FXAA's softening and almost no blur from speed alone; the fog in
   `daylight.ts` is thinner. Check a change to any of these by eye at full size in the user's browser, by day and by night: `game.quality.pin(0)`, then a zoomed screenshot.
-- **Picture: Sharp or Smooth** (pause menu, `cruising.picture`): Sharp keeps the pixels and lets the frame rate fall, Smooth gives pixels up first (`quality.prefer()`).
-  In Low Power Mode on battery the user's M4 drew 26 to 44 frames a second at 85 to 92% of full width late on 2026-12-28, lower than that morning; the scene's own shaders are the cost.
+- **Picture: Sharp or Smooth** (pause menu, `cruising.picture`): two ladders in `scene/quality.ts`. Sharp gives up the quick beat before the picture goes soft, Smooth holds on to it for longer.
 - **By day the two street lamps are not worked out** for each pixel (`litByLamps` in `shared.ts`): they are out, and lit nothing.
 
 - **Depth first, and the sky last** (`scene3d()` in `scene/picture.ts`, `renderOrder` on the sky dome and the sea). Measured in the user's browser: the sky's clouds were
@@ -228,11 +225,27 @@ In dev, `window.game` gives the car, race and camera; `game.put(2700, 40)` drops
   Each is one lap of the same 16,560 m with turns that add up to nothing, its towns clear of the join; the tests in `game.test.ts` hold every one of them to that and drive both rides round each.
 - **A way home from the road**: "Main menu" in the pause menu and on both end screens is a plain link to `#top`.
 
-- **Phones, after the first people tried the live game (2026-12-29).** A video from an Android phone showed the landing page itself stuttering: the film behind it
-  was a frame every second or two, and scrolling waited for it. So: while the page is being scrolled on a phone the film is not drawn; a film that runs under 17 frames
-  a second for three seconds is given up for photographs (`standStill()` in `main.ts`, `body.still`, remembered as `cruising.stills`); the garage's ride does not turn on a
-  phone. And driving on a phone has a lighter picture: no cast shadows (each light that casts them draws the scene once more), no FXAA pass, a smaller glow, 850 m of
-  scenery, and never less than 60% of the width. None of this could be measured on a slow Android phone from here: ask whoever reported it.
+- **It must run well at 30 (the user, 2026-12-29).** People on ordinary phones and laptops found the page and the game "skipping frames"; on the M4 it was made on
+  nothing showed. The user: it must not need 60 to 75 frames a second, somebody with 30 to 40 has to be able to use it. What that became:
+  - **An even beat, not a high number.** 45 frames on a screen of 60 come now after one refresh and now after two, and that is what was seen. There are two beats and
+    nothing between (`every()` in `scene/quality.ts`): quick, 50 to 75 a second, and calm, 25 to 40. `frame()` in `main.ts` draws on the beat only. Each has rungs of
+    sharpness (`LADDERS`). `fit()` measures the computer behind the curtain of every drive and picks a rung. `judge()`, once a second, goes down a rung after two seconds with more than 8% of
+    the beats missed; if two rungs down the calm ladder win nothing it is not the pixels but another program, and it gives the sharpness back; after twenty good seconds it asks the chip
+    (`cost(true)`) whether there is room for the rung above, for a try that fails is seen. Try a change to these rules in `quality.test.ts`, not by eye: another program on the laptop is enough to spoil a measurement.
+  - **Safari's clock is ragged** on a busy phone and passed for a screen of 77 a second where there are 60, so no number of frames was enough and the picture went soft for nothing (`refreshOf()`).
+  - **No 3D on the landing page without a reason** (`want` in `main.ts`): a drive chosen, a ride painted, or a `strong` chip, whose film is made once the page has loaded. Everyone
+    else has photographs (`body.still`, `cruising.stills`). Long pieces of work are divided by `await breathe()`. While a road is being built `building` is true, and nothing may be drawn or driven.
+  - **A `weak` chip** (by name: a phone, Intel, Iris, Radeon(TM), Mali, Adreno...) has no cast shadows, 850 m of scenery, coarser hills and simpler light (`simple` and `SIMPLE` in `shared.ts`:
+    one cheap highlight for each lamp, no drifting cloud shadows, no bumps in the road; about a quarter less work in the night town). Lacquered paint keeps the exact light. Rivals beyond 15 m have a body of 26,000
+    triangles instead of 141,000 (`far()` and `thin()`). Side by side with the full picture it is hard to tell.
+  - **The number of lights may never change.** It is part of every lit shader, so the gates' own `PointLight`, which came and went with them, had forty shaders made anew at each
+    change of screen with the page frozen. Turn a light down to nothing, never add, remove or hide one.
+- **Trying a slow computer from this one**: in a headless Brave, answer `getParameter(37446)` with "Intel(R) UHD Graphics 620", slow the processor through CDP (`Emulation.setCPUThrottlingRate`), and let
+  `game.picture.draw` draw each picture N times. An M4 is some 8 to 10 times such a chip. That was 30 even frames at 8 and at 14 times (the last at 72% sharpness), and 60 at 4. Raise N or the processor's rate, not both far:
+  every repeat costs processor time too, which a real one does not pay. For the amount of work in a shader, `--use-angle=swiftshader` does all sums on the processor. Count triangles by `renderer.info`: the strips along the
+  road share one index, and counting that gives three times too many. No real Windows laptop or Android phone has been measured.
+- **`?stats` in the address** shows frames a second of those wanted, the worst frame of the last second, the beat, the rung, the size drawn and the chip's name. Ask a tester for a picture of it
+  before tuning anything for a device that is not on the desk.
 
 ## The endless road
 

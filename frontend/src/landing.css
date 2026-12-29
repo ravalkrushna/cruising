@@ -27,7 +27,7 @@ html { scroll-padding-top: 0; }
   padding: 0 calc(var(--pad-x) + 72px) 0 var(--pad-x);
   transition: translate 0.5s var(--ease), background 0.4s;
 }
-#nav.solid { background: rgb(8 10 15 / 0.86); backdrop-filter: blur(14px); -webkit-backdrop-filter: blur(14px); }
+#nav.solid { background: rgb(8 10 15 / 0.94); } /* no blur behind it: on an ordinary laptop that alone made scrolling stutter */
 #nav.away { translate: 0 -100%; }
 [data-state='landing'] .corner { transition: translate 0.5s var(--ease); }
 [data-state='landing']:has(#nav.away) .corner:not(:focus-within) { translate: 0 -120px; }
@@ -56,7 +56,7 @@ html { scroll-padding-top: 0; }
 #menu a { font: 700 clamp(48px, 15vw, 84px) / 1 var(--display); text-transform: uppercase; text-decoration: none; }
 
 .sorry { display: none; position: fixed; inset: auto 0 0; z-index: 4; padding: 18px var(--pad-x); background: var(--tail); color: #fff; font-weight: 600; }
-.no-3d .flat, .no-rides .lost { display: block; }
+.no-3d .flat, .no-rides .lost, .no-chip[data-state='landing'] .soft { display: block; }
 :is(.no-3d, .no-rides) .hero { padding-bottom: 130px; }
 
 /* ---- Arrivals ---- */

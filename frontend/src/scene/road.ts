@@ -5,7 +5,7 @@ import { RIDES } from '../game/rides'
 import { at, COUNT, LENGTH, road, STEP } from '../game/track'
 import { buildDistricts } from './district'
 import { skyUniforms } from './sky'
-import { castBoth, castSun, COLOR, glowTexture, isDark, litByLamps, nightly, stand, STONES, sweep, U, type Lamp, type Stretches } from './shared'
+import { castBoth, castSun, COLOR, glowTexture, isDark, litByLamps, nightly, simple, stand, STONES, sweep, U, type Lamp, type Stretches } from './shared'
 
 const range = (from: number, to: number, gap: number) => {
   const out: number[] = []
@@ -35,7 +35,7 @@ function asphalt(to: Stretches) {
   }
   geo.setAttribute('aAcross', new THREE.BufferAttribute(across, 2))
 
-  const mat = new THREE.MeshStandardMaterial({ color: 0x2b2d33, roughness: 0.78, metalness: 0, bumpMap: U.uStones.value!, bumpScale: 0.9 })
+  const mat = new THREE.MeshStandardMaterial({ color: 0x2b2d33, roughness: 0.78, metalness: 0, ...(!simple && { bumpMap: U.uStones.value!, bumpScale: 0.9 }) }) // a weak chip sees the stones by their shade alone
   U.uStones.value!.repeat.setScalar(5 / STONES) // the strip's own texture runs once in 5 m
   litByLamps(mat, {
     uniforms: { uHaze: skyUniforms.uHaze, uGlow: skyUniforms.uGlow, uRain: U.uRain },
@@ -96,10 +96,10 @@ function asphalt(to: Stretches) {
     `,
     roughness: /* glsl */ `
       // Damp patches: smoother asphalt that picks up the lamps as long streaks.
-      float pools = texture2D(uNoise, vec2(vS / 46.0, vD / 17.0), 3.0).r; // blurred, or their edges are all ragged
+      float pools = ${simple ? 'patchy.r' : 'texture2D(uNoise, vec2(vS / 46.0, vD / 17.0), 3.0).r'}; // blurred, or their edges are all ragged
       float damp = max((0.34 + 0.3 * smoothstep(0.42, 0.72, pools + 0.05 * (grain.g - 0.5))) * (0.12 + 0.88 * uNight), uRain * 0.85) * (1.0 - edge);
       // In the rain water stands in the hollows, and first of all in the tracks the wheels have worn. The highest stones look out at its shore.
-      float low_ = texture2D(uNoise, vec2(vS / 13.8, vD / 6.3), 2.0).g + 0.07 * wear + 0.06 * (grain.r - 0.5);
+      float low_ = uRain > 0.01 ? texture2D(uNoise, vec2(vS / 13.8, vD / 6.3), 2.0).g + 0.07 * wear + 0.06 * (grain.r - 0.5) : 0.0;
       float puddle = smoothstep(0.585, 0.625, low_ - 0.03 * (stones.r - 0.4) * close_) * smoothstep(0.15, 0.8, uRain) * (1.0 - edge) * (1.0 - iron);
       diffuseColor.rgb *= 1.0 - 0.3 * uRain * (1.0 - edge) - 0.35 * puddle;
       roughnessFactor = mix(roughnessFactor + 0.2 * edge, 0.24 + 0.2 * stones.g, damp * (1.0 - paint * 0.6));
@@ -461,8 +461,8 @@ export function buildGates(): Gates {
     group.add(g)
     return { g, light, base: color.clone().multiplyScalar(4.2), uniforms, power: 1, opening: false, finish }
   })
-  const glow = new THREE.PointLight(COLOR.gate, 0, 38, 1.6)
-  group.add(glow)
+  // No lamp of its own: the number of lights is part of every shader, so one that came and went with the gates had forty of them
+  // made anew at each change of screen, with the page frozen meanwhile. On Windows that took many seconds.
   return {
     group,
     update(next, dt) {
@@ -475,11 +475,6 @@ export function buildGates(): Gates {
         gate.light.color.copy(gate.base).multiplyScalar(gate.power)
         gate.g.children[2].visible = !(gate.opening && gate.uniforms.uOpen.value >= 1)
       })
-      const target = all[Math.min(next, all.length - 1)]
-      glow.position.copy(target.g.position)
-      glow.position.y += 4.6
-      glow.color.copy(target.finish ? COLOR.finish : COLOR.gate)
-      glow.intensity = 130 * target.power
     },
     burst(i) {
       all[i].opening = true

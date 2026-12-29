@@ -8,14 +8,16 @@ import { CITY, layLamps, stretches, U } from './shared'
 import { buildHarbour } from './harbour'
 import { buildTerrain } from './terrain'
 
-/** One road with everything that stands beside it. */
-function build(id: RoadId) {
+/** One road with everything that stands beside it. breathe lets the page answer in between; nothing may be drawn or driven until it is done. */
+async function build(id: RoadId, breathe: () => Promise<void>) {
   useRoad(ROADS[id])
   const group = new THREE.Group()
   const to = stretches(road.lap ? 12 : 6)
   const { lamps, tex } = layLamps()
   const lots = buildRoad(to, lamps)
+  await breathe()
   buildTerrain(to)
+  await breathe()
   buildHarbour(to)
   const cells = buildCells(to, layCells())
   const gates = road.lap ? null : buildGates()
@@ -25,20 +27,21 @@ function build(id: RoadId) {
 }
 
 /**
- * The roads: the races, on the first of which the landing page's film is shot, and the endless one. Each is built when it is
- * wanted, and only the film's own is kept: a phone has no room for them all.
+ * The roads: the races, on the first of which the landing page's film is shot, and the endless ones. Each is built when it is
+ * wanted, and only the film's own is kept, where there is a film: a phone has no room for them all.
  */
-export function buildWorlds(scene: THREE.Scene, city: THREE.Object3D) {
-  const built: Partial<Record<RoadId, ReturnType<typeof build>>> = {}
-  let now: ReturnType<typeof build>
+type World = Awaited<ReturnType<typeof build>>
+export function buildWorlds(scene: THREE.Scene, city: THREE.Object3D, film: boolean, breathe: () => Promise<void>) {
+  const built: Partial<Record<RoadId, World>> = {}
+  let now: World
   const lap = new THREE.Vector3()
   const HOME = CITY.clone()
   const home = CITY.clone()
   return {
     /** Put a road in place. Everything in game/track.ts measures along it from here on. */
-    use(id: RoadId) {
+    async use(id: RoadId) {
       for (const other of Object.keys(built) as RoadId[]) {
-        if (other === id || other === 'coast') continue
+        if (other === id || (film && other === 'coast')) continue
         const { group, tex, lots } = built[other]!
         group.traverse((o) => {
           if (!(o instanceof THREE.Mesh || o instanceof THREE.Points)) return
@@ -52,7 +55,7 @@ export function buildWorlds(scene: THREE.Scene, city: THREE.Object3D) {
         lots.dispose()
         delete built[other]
       }
-      if (!built[id]) scene.add((built[id] = build(id)).group)
+      if (!built[id]) scene.add((built[id] = await build(id, breathe)).group)
       useRoad(ROADS[id])
       now = built[id]!
       for (const w of Object.values(built)) w.group.visible = w === now

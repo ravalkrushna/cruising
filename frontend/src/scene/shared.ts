@@ -151,13 +151,14 @@ function tile(data: Uint8Array<ArrayBuffer>, size: number) {
  * STONES metres. R: height, G: shade, B and A: slope along and across the road.
  */
 export const STONES = 1.15
-function makeStones(size: number) {
+async function makeStones(size: number, breathe: () => Promise<void>) {
   const cells = 96
   const r = rng(77)
   const dots = Float32Array.from({ length: cells * cells * 3 }, r) // where in its cell, and what shade
   const height = new Float32Array(size * size)
   const data = new Uint8Array(size * size * 4)
-  for (let y = 0; y < size; y++)
+  for (let y = 0; y < size; y++) {
+    if (y % 128 === 127) await breathe()
     for (let x = 0; x < size; x++) {
       const gx = (x / size) * cells
       const gy = (y / size) * cells
@@ -181,6 +182,7 @@ function makeStones(size: number) {
       height[k] = gap * (0.45 + 0.55 * mine)
       data[k * 4 + 1] = 255 * (0.12 + gap * (0.22 + 0.66 * mine * mine))
     }
+  }
   const at = (x: number, y: number) => height[((y + size) % size) * size + ((x + size) % size)]
   for (let y = 0; y < size; y++)
     for (let x = 0; x < size; x++) {
@@ -196,11 +198,12 @@ function makeStones(size: number) {
  * Rock as it breaks: blocks, and blocks of blocks, each a flat face tilted its own way with a sharp edge to the next. Smooth
  * noise in its place looked like wet clay. R: height, G: shade.
  */
-function makeRock(size = 512) {
+async function makeRock(size: number, breathe: () => Promise<void>) {
   const height = new Float32Array(size * size)
   const shade = new Float32Array(size * size)
   // [blocks across, blocks up, how much they stand out]
   for (const [wide, tall, much] of [[5, 7, 0.5], [13, 19, 0.3], [34, 47, 0.16]] as const) {
+    await breathe()
     const r = rng(wide * 31)
     const dots = Float32Array.from({ length: wide * tall * 5 }, r) // where in its cell, which way it tilts, and its shade
     for (let y = 0; y < size; y++)
@@ -283,10 +286,16 @@ export function layLamps() {
   return { lamps, tex }
 }
 
-export function initShared(phone: boolean) {
+/** A weak graphics chip: its surfaces are lit by simpler sums (SIMPLE). Known before any of them is made. */
+export let simple = false
+
+/** breathe lets the page answer in between: each of these takes a slow computer a good part of a second. */
+export async function initShared(weak: boolean, breathe: () => Promise<void>) {
+  simple = weak
   U.uNoise.value = makeNoise()
-  U.uStones.value = makeStones(phone ? 512 : 1024)
-  U.uRock.value = makeRock()
+  await breathe()
+  U.uStones.value = await makeStones(weak ? 512 : 1024, breathe)
+  U.uRock.value = await makeRock(weak ? 256 : 512, breathe)
 }
 
 const LAMP_PARS = /* glsl */ `
@@ -340,6 +349,36 @@ float headlight(vec3 p) {
 `
 
 /**
+ * One lamp on one surface, as phone games work it out (Zioma, "Optimizing PBR for Mobile", SIGGRAPH 2015): the same shape of highlight for a
+ * third of the sums. three's own is exact to a degree nobody sees on tarmac or rock, and is done for every lamp at every pixel. Paint
+ * under lacquer keeps the exact one: it is what the picture is about, and a small part of it.
+ */
+const SIMPLE = /* glsl */ `
+#ifndef USE_CLEARCOAT
+void litSimply(const in IncidentLight from, const in vec3 p, const in vec3 n, const in vec3 v, const in vec3 cn, const in PhysicalMaterial m, inout ReflectedLight r) {
+  vec3 got = saturate(dot(n, from.direction)) * from.color;
+  vec3 h = normalize(from.direction + v);
+  float nh = saturate(dot(n, h));
+  float lh = saturate(dot(from.direction, h));
+  float a = m.roughness * m.roughness;
+  float d = nh * nh * (a * a - 1.0) + 1.0;
+  r.directDiffuse += got * BRDF_Lambert(m.diffuseContribution);
+  r.directSpecular += got * m.specularColorBlended * (a * a / (PI * d * d * max(lh * lh, 0.1) * (4.0 * a + 2.0)));
+}
+void filledSimply(const in vec3 got, const in vec3 p, const in vec3 n, const in vec3 v, const in vec3 cn, const in PhysicalMaterial m, inout ReflectedLight r) {
+  r.indirectDiffuse += got * BRDF_Lambert(m.diffuseContribution) * 0.96;
+}
+#undef RE_Direct
+#define RE_Direct litSimply
+#undef RE_IndirectDiffuse
+#define RE_IndirectDiffuse filledSimply
+#ifndef USE_ENVMAP
+#undef RE_IndirectSpecular
+#endif
+#endif
+`
+
+/**
  * All hundred street lamps for the price of two: each fragment knows its arc length, so it only
  * evaluates the lamps on either side of it, using three's own BRDF. No light pool, no popping.
  * Geometry needs an `aS` attribute, or pass a uniform for a moving object.
@@ -389,6 +428,7 @@ for (int i = 0; i < 8; i++) vTown = max(vTown, smoothstep(uTowns[i].x, uTowns[i]
 ${opts.vertex ?? ''}`)
     sh.fragmentShader = sh.fragmentShader
       .replace('#include <common>', `#include <common>\n${LAMP_PARS}\n${opts.pars ?? ''}`)
+      .replace('#include <lights_physical_pars_fragment>', `#include <lights_physical_pars_fragment>\n${simple ? SIMPLE : ''}`)
       // Bumps smaller than a pixel would light up at random, as sparkling dashes. Fade them out before that.
       .replace('#include <normal_fragment_maps>', `
 #ifdef USE_BUMPMAP
@@ -413,7 +453,7 @@ ${opts.vertex ?? ''}`)
   float bright = max(reflectedLight.directDiffuse.r, reflectedLight.directDiffuse.b);
   reflectedLight.directDiffuse /= 1.0 + ${(opts.soak ?? 1.6).toFixed(1)} * bright * uNight;
   // By day the clouds drift over the land, and their shadows with them: light and shade moving on the hills and the road.
-  if (uNight < 0.95) {
+  if (${!simple} && uNight < 0.95) {
     vec2 ground = vWorld.xz - vMoved.xz;
     float cloud = texture2D(uNoise, ground / 1500.0 + uTime * vec2(0.0042, 0.0026)).r * 0.65 + texture2D(uNoise, ground / 560.0 - uTime * vec2(0.003, 0.0052)).g * 0.35;
     reflectedLight.directDiffuse *= mix(1.0, 0.58 + 0.42 * smoothstep(0.4, 0.62, cloud), (1.0 - uNight) * 0.75);

@@ -161,6 +161,50 @@ export function reflections(renderer: THREE.WebGLRenderer) {
 }
 export type Reflections = ReturnType<typeof reflections>
 
+/**
+ * The same shape from far fewer triangles, for seeing from afar. Corners less than `cell` metres apart become one, which stands in the
+ * middle of them, so nothing comes apart; each side of a thin sheet or a sharp edge keeps its own way of facing.
+ */
+export function thin(geo: THREE.BufferGeometry, cell: number) {
+  const { position, normal } = geo.attributes
+  const maps = Object.keys(geo.attributes).filter((name) => name.startsWith('uv'))
+  const spots = new Map<number, number[]>() // where the corners of a cell meet: their sum, and how many
+  const corners = new Map<number, number>()
+  const [at, facing, first]: [number[][], number[], number[]] = [[], [], []]
+  const to = new Uint32Array(position.count)
+  for (let i = 0; i < position.count; i++) {
+    const [x, y, z] = [position.getX(i), position.getY(i), position.getZ(i)]
+    const n = [normal.getX(i), normal.getY(i), normal.getZ(i)]
+    const spot = ((Math.floor(x / cell) + 500) * 1000 + Math.floor(y / cell) + 500) * 1000 + Math.floor(z / cell) + 500
+    let sum = spots.get(spot)
+    if (!sum) spots.set(spot, (sum = [0, 0, 0, 0]))
+    ;[x, y, z, 1].forEach((v, k) => (sum[k] += v))
+    const most = n.reduce((m, v, k) => (Math.abs(v) > Math.abs(n[m]) ? k : m), 0)
+    const key = spot * 6 + most * 2 + +(n[most] < 0)
+    let j = corners.get(key)
+    if (j === undefined) {
+      corners.set(key, (j = at.length))
+      at.push(sum)
+      facing.push(0, 0, 0)
+      first.push(i)
+    }
+    n.forEach((v, k) => (facing[j * 3 + k] += v))
+    to[i] = j
+  }
+  const index: number[] = []
+  const from = geo.index!
+  for (let i = 0; i < from.count; i += 3) {
+    const [a, b, c] = [to[from.getX(i)], to[from.getX(i + 1)], to[from.getX(i + 2)]]
+    if (at[a] !== at[b] && at[b] !== at[c] && at[a] !== at[c]) index.push(a, b, c)
+  }
+  const out = new THREE.BufferGeometry().setIndex(index)
+  out.setAttribute('position', new THREE.Float32BufferAttribute(at.flatMap(([x, y, z, n]) => [x / n, y / n, z / n]), 3))
+  out.setAttribute('normal', new THREE.Float32BufferAttribute(facing, 3))
+  out.normalizeNormals()
+  for (const name of maps) out.setAttribute(name, new THREE.Float32BufferAttribute(first.flatMap((i) => [geo.attributes[name].getX(i), geo.attributes[name].getY(i)]), 2))
+  return out
+}
+
 /** One ride's materials. They share an arc length, so the street lamps light each ride where it really is. */
 /** The ride's own colour as the shaders see it: along the edges, where you look across the paint, a special one turns. */
 const COAT = 'mix(uPaint, uFlip, smoothstep(0.92, 0.35, abs(dot(normalize(vNormal), normalize(vViewPosition)))))'
@@ -243,6 +287,8 @@ export interface RideModel {
   tyres: [number, number, number][]
   /** lead marks the one ride whose tail lamps redden the road. */
   update(v: Vehicle, braking: boolean, dt: number, lead: boolean): void
+  /** Seen from far enough away that its lighter body will do. Only a rival on a weak chip has one. */
+  far?(on: boolean): void
   /** Stand it still without a rider, for the choosing screen. */
   park?(on: boolean): void
 }

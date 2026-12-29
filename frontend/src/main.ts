@@ -42,12 +42,12 @@ import { buildAudio } from './ui/audio'
 import { buildBinds } from './ui/binds'
 import { $, buildHud, ordinal, press, type State } from './ui/hud'
 import { buildPicture } from './scene/picture'
-import { buildQuality } from './scene/quality'
+import { buildQuality, every, LADDERS, refreshOf } from './scene/quality'
 import { buildStudio } from './scene/studio'
 import { boundTo, buildInput, keyOf, rumble } from './ui/input'
 import { buildTilt } from './ui/tilt'
 import { addStars, allStars, buildLanding, getBest, getGhost, getPaint, getPlate, getStars, getStyle, keepLongest, setBest, setGhost, took, type Card } from './ui/landing'
-import { careerAfter, droveToday, getCareer, getScore, getStreak, kept, logged, newStickers, setScore } from './ui/progress'
+import { careerAfter, droveToday, getCareer, getScore, getStreak, kept, logged, newStickers, setScore, store } from './ui/progress'
 import { buildTags } from './ui/tags'
 import { STATIONS, type Station } from './ui/tracks'
 import { isNew, keyFor, learnt, ROOKIE } from './ui/tips'
@@ -57,12 +57,27 @@ const calm = matchMedia('(prefers-reduced-motion: reduce)').matches
 if (phone) document.body.classList.add('touch')
 
 // First, so the page can be read and scrolled while the 3D world is still being built.
-let painted: (id: RideId, coat: Coat) => void = () => {} // until there is something to paint
-let styled: (id: RideId, style: Style) => void = () => {}
+/**
+ * Nothing in 3D is made before there is a reason to: a ride has been chosen, or painted in the garage, or the computer is fast
+ * enough for the film behind the landing page. Making it takes an ordinary laptop some seconds, and done as the page opened, for
+ * everybody, it froze under the hands of whoever was only looking round.
+ */
+let want = () => {}
+const wanted = new Promise<void>((go) => (want = go))
+/** Lets the page answer between two pieces of work. */
+const breathe = () => new Promise<void>((go) => setTimeout(go))
+/** How far the 3D has come, 0 to 1, for the bar under "Bringing your ride round". It only ever moves forward, until 0 begins another wait. */
+let came = 0
+const come = (share: number) => $('#wait').style.setProperty('--come', (came = share && Math.max(came, share)).toFixed(3))
+let painted: (id: RideId, coat: Coat) => void = () => want() // until there is something to paint
+let styled: (id: RideId, style: Style) => void = () => want()
 const landing = buildLanding((id, coat) => painted(id, coat), () => sign(), (id, style) => styled(id, style))
-const files = Promise.all([carUrl, bikeUrl, helmetUrl].map(loadPieces))
 // A ride chosen before everything has arrived starts as soon as it has; until then, say so.
-const wait = () => document.body.classList.toggle('waiting', !!driveOf(location.hash))
+const wait = () => {
+  const chosen = !!driveOf(location.hash)
+  for (const c of ['waiting', 'dark']) document.body.classList.toggle(c, chosen)
+  if (chosen) want()
+}
 wait()
 addEventListener('hashchange', wait)
 
@@ -86,20 +101,59 @@ try {
 } catch {}
 /** What stands on the number plates. */
 let sign = () => {} // until there are plates
+const chip = (() => {
+  try {
+    const gl = renderer.getContext()
+    const named = gl.getExtension('WEBGL_debug_renderer_info')
+    return named ? String(gl.getParameter(named.UNMASKED_RENDERER_WEBGL)) : 'chip not named'
+  } catch {
+    return 'chip not named'
+  }
+})()
+/**
+ * What kind of graphics this is, as far as its name tells: a phone's or a laptop's built-in chip is weak, a games card or an
+ * Apple M chip strong, and a browser that hides the name is taken for something in between. The first people to try the game
+ * on ordinary laptops found it lagging: it had set out with everything on, as on the computer it was made on.
+ */
+const weak = phone || /Intel|UHD|Iris|HD Graphics|Radeon\(TM\)|Vega|Mali|Adreno|PowerVR|SwiftShader|llvmpipe|Basic Render/i.test(chip)
+const strong = !weak && /Apple|NVIDIA|GeForce|RTX|GTX|Radeon RX|Radeon Pro|\bArc\b/i.test(chip)
+// Some browsers draw 3D with the processor, because their hardware acceleration is off. No game can be made light enough for that, so say what helps.
+document.body.classList.toggle('no-chip', /SwiftShader|llvmpipe|Basic Render/i.test(chip))
+
+/**
+ * ?stats in the address shows what this device makes of the game: frames a second, the worst frame of the last second, the
+ * size the picture is drawn at and the graphics chip. For somebody with a slow phone to send a picture of.
+ */
+const stats = /[?&]stats\b/.test(location.search) ? document.body.appendChild(Object.assign(document.createElement('pre'), { id: 'stats' })) : null
+if (stats) stats.textContent = `no 3D yet: it is made when a ride is chosen\n${weak ? 'weak chip' : strong ? 'strong chip' : 'chip unknown'}\n${chip}`
+
+/** Photographs in the landing page's windows in place of the film: for everyone but the fast. */
+const STILLS = 'cruising.stills'
+let stills = false
+function standStill() {
+  stills = true
+  document.body.classList.add('still')
+}
+if (!strong || store.get(STILLS)) standStill()
+if (!stills) addEventListener('load', () => (window.requestIdleCallback ?? setTimeout)(() => want())) // the page itself comes first
+await wanted
+const files = Promise.all([carUrl, bikeUrl, helmetUrl].map(loadPieces))
 renderer.toneMapping = THREE.ACESFilmicToneMapping
 const EXPOSURE = 1.12
 renderer.toneMappingExposure = EXPOSURE
-// A phone goes without cast shadows: each light that casts them draws the whole scene once more, every frame.
-renderer.shadowMap.enabled = !phone
+// A phone or a weak laptop goes without cast shadows: each light that casts them draws the whole scene once more, every frame.
+renderer.shadowMap.enabled = !weak
 renderer.shadowMap.type = THREE.PCFShadowMap
 
-initShared(phone)
+await initShared(weak, breathe)
+come(0.1)
+await breathe()
 const scene = new THREE.Scene()
 const sky = buildSky()
 const ocean = buildOcean()
 const studio = reflections(renderer)
 const mirror = studio.map
-const daylight = buildDaylight(scene, studio, phone ? 1024 : 2048)
+const daylight = buildDaylight(scene, studio, 2048)
 daylight.set(null, 0)
 const [carPieces, bikePieces, helmetPieces] = await files.catch((e) => {
   document.body.dataset.state = 'landing'
@@ -108,7 +162,10 @@ const [carPieces, bikePieces, helmetPieces] = await files.catch((e) => {
   throw e
 })
 await document.fonts.load('700 20px "Saira Extra Condensed"').catch(() => {}) // or the signs are painted in Arial
-U.uShops.value = paintShops(phone)
+come(0.2)
+await breathe()
+U.uShops.value = paintShops(weak)
+await breathe()
 const models: Record<RideId, RideModel> = { car: buildCar(mirror, carPieces, getPaint('car'), true), bike: buildBike(mirror, bikePieces, helmetPieces, getPaint('bike'), true) }
 /** The body each ride wears: its parts, and what they do to the drive. */
 const styles: Record<RideId, Style> = { car: getStyle('car'), bike: getStyle('bike') }
@@ -120,19 +177,30 @@ sign = () => {
   }
   stale = true
 }
-const city = buildCity(phone ? 6000 : 11000)
-const worlds = buildWorlds(scene, city)
-worlds.use('coast')
+come(0.3)
+await breathe()
+const city = buildCity(weak ? 6000 : 11000)
+const worlds = buildWorlds(scene, city, !stills, breathe)
+{
+  // Where there is no film, the first road made is the one that is wanted.
+  const first = driveOf(location.hash)
+  await worlds.use(stills && first ? (first.event?.course ?? first.cruise) : 'coast')
+}
+come(0.45)
+await breathe()
 let others = buildOthers(mirror, []) // see bringTraffic()
 const motes = buildMotes()
 const rain = buildRain()
 const bolt = buildBolt()
 const fireworks = buildFireworks(PX)
-const life = buildLife(phone)
+const life = buildLife(weak)
 scene.add(sky, ocean, city, models.car.group, models.bike.group, others.group, motes, rain, bolt, fireworks, life.group)
-const aimHeadlights = buildHeadlights(!phone)
+const aimHeadlights = buildHeadlights(!weak)
+/** Cars and bikes are drawn before anything else: they stand in front of it all (see scene3d() in picture.ts). */
+const inFront = (m: RideModel) => m.group.traverse((o) => o instanceof THREE.Mesh && !(o.material as THREE.Material).transparent && !o.renderOrder && (o.renderOrder = -1))
 for (const m of Object.values(models)) {
   m.group.traverse((o) => o instanceof THREE.Mesh && !(o.material as THREE.Material).transparent && castSun(o))
+  inFront(m)
   aimHeadlights.fit(m)
 }
 
@@ -144,6 +212,7 @@ function rivalModels(id: RideId) {
     const coat = { color, second }
     const model = id === 'car' ? buildCar(mirror, carPieces, coat) : buildBike(mirror, bikePieces, helmetPieces, coat)
     model.sign(name)
+    inFront(model)
     aimHeadlights.fit(model)
     scene.add(model.group)
     return model
@@ -166,7 +235,7 @@ const particles = buildParticles(scene, PX)
 const rig = buildCamera(calm)
 const film = buildFilm(rig.camera, models, calm)
 
-const picture = buildPicture(renderer, phone)
+const picture = buildPicture(renderer, phone, weak)
 const { view, look } = picture
 
 function render(what: THREE.Scene = scene, camera = rig.camera) {
@@ -181,29 +250,30 @@ async function warmUp() {
   renderer.setRenderTarget(view)
   const built = renderer.compileAsync(scene, rig.camera)
   renderer.setRenderTarget(null)
+  // Most of the wait on a slow computer, so show how far it is.
+  const all = renderer.info.programs! as unknown as { isReady(): boolean }[]
+  const tell = setInterval(() => come(0.5 + (0.5 * all.filter((p) => p.isReady()).length) / all.length), 150)
   await built
+  clearInterval(tell)
   render()
 }
 
-/**
- * How the picture gets cheaper, from the best down: first the scene's own edge smoothing goes, which costs half the frame and
- * is not missed on a dense screen, and only then sharpness. [part of the width, samples]
- */
-const STEPS: [number, number][] = [[1, 4], [1, 0], [0.92, 0], [0.85, 0], [0.72, 0], [0.6, 0], [0.5, 0]]
-/** A phone's picture is small already and its chip weak, so there smoothness still decides. */
-const SHARP = phone ? Infinity : 2
-// A phone never goes below 60% of its width: players took anything less for broken graphics.
-const quality = buildQuality(phone ? 4 : STEPS.length - 1, SHARP)
-/** On battery: no smoothing in the scene, and never more than 60 frames a second. Never fewer pixels: that is a blurred game. */
+/** Sharp gives up the quick beat before the picture goes soft, smooth the other way round (scene/quality.ts). */
+const PICTURE = kept('cruising.picture', ['sharp', 'smooth'], 'sharp')
+/** On battery: no smoothing of edges. */
 let saver = false
+/** The best rung to begin at. Smoothing every pixel's edges more than doubles the cost: not on a dense screen, where it is not missed, nor on battery or a weak chip. */
+const floor = () => +(saver || weak || devicePixelRatio >= 1.5)
+const quality = buildQuality(LADDERS[PICTURE.get()], floor())
 /** Something changed that a picture standing still has to show. */
 let stale = true
 function resize() {
   const w = innerWidth
   const h = innerHeight
-  const [part, samples] = STEPS[Math.min(quality.level + +(saver || devicePixelRatio >= 1.5), STEPS.length - 1)]
+  const { part, samples } = quality.rung
   const scale = Math.min(devicePixelRatio, 2, Math.sqrt((phone ? 1.3e6 : 6e6) / (w * h))) * part
   stale = true
+  picture.spare(part <= 0.6)
   renderer.setPixelRatio(scale)
   renderer.setSize(w, h, false)
   picture.size(Math.floor(w * scale), Math.floor(h * scale), samples)
@@ -213,6 +283,31 @@ function resize() {
 }
 addEventListener('resize', resize)
 resize()
+
+/** How long this computer takes over one picture as things stand, in ms: drawn for nothing, and waited for. quickly: while driving, when nobody may notice. */
+function cost(quickly = false) {
+  if (!quickly) resize()
+  const gl = renderer.getContext()
+  const one = new Uint8Array(4)
+  const take = (n: number) => {
+    const t = performance.now()
+    for (let i = 0; i < n; i++) render()
+    gl.readPixels(0, 0, 1, 1, gl.RGBA, gl.UNSIGNED_BYTE, one) // answers only when all of it is drawn
+    return (performance.now() - t) / n
+  }
+  if (quickly) {
+    take(0) // what is still being drawn
+    return take(1)
+  }
+  take(1) // the first at this size also makes its buffers
+  const once = take(1)
+  return once > 30 ? once : take(4)
+}
+/** The screen's own refresh, ms (see listen()). */
+let refresh = 1000 / 60
+const beat = (quick: boolean) => every(quick, refresh) * refresh
+/** Finds what this computer can keep up with, while nobody is looking. */
+const fit = () => quality.fit(cost, beat)
 
 // ---- Game -------------------------------------------------------------------------------
 
@@ -367,11 +462,14 @@ function start(id: RideId, event: Event | null, on: CruiseId = cruise) {
     }
     took(id, course)
     state = 'loading'
+    building = true // nothing is drawn while the road is half made
+    come(0.15)
+    await breathe()
     document.body.dataset.ride = id
     document.body.dataset.mode = mode
     document.body.dataset.kind = event ? kind : ''
     if (crowd !== 'off' || (event && KINDS[kind].traffic)) await bringTraffic()
-    worlds.use(event ? course : cruise)
+    await worlds.use(event ? course : cruise)
     for (const m of ['car', 'bike'] as const) models[m].group.visible = m === id
     models.bike.park!(false)
     if (worlds.gates) worlds.gates.group.visible = true
@@ -382,22 +480,26 @@ function start(id: RideId, event: Event | null, on: CruiseId = cruise) {
     reset()
     U.uRain.value = raining()
     daylight.set(hour(), 9) // long enough that the paint mirrors the new sky at once
+    come(0.5)
     // Get every shader ready behind the fade, or the first bend would stutter.
-    building = true
     draw(0)
     others.parade(car.s)
     worlds.follow(rig.camera.position, Infinity)
     rain.visible = bolt.visible = true
     await warmUp()
+    draw(0) // only what is really in sight, to judge by
+    fit()
     building = false
+    come(0)
     document.body.classList.remove('waiting')
+    document.body.classList.add('live')
     $('#hello').textContent = 'Enjoy the road'
     enter(mode === 'endless' ? 'race' : 'countdown')
     if (away) setPaused(true) // they left while it was made ready
   })
 }
 
-function goToLanding() {
+async function goToLanding() {
   setPaused(false)
   if (document.fullscreenElement) void document.exitFullscreen()
   keepLongest(rideId, trip)
@@ -405,11 +507,15 @@ function goToLanding() {
   state = 'landing'
   tilt.listen(false)
   stayAwake(false)
-  worlds.use('coast')
+  if (!stills) {
+    building = true
+    await worlds.use('coast')
+    building = false
+  }
   reset()
   others.group.visible = false
   underglow.removeFromParent()
-  worlds.gates!.group.visible = false
+  if (worlds.gates) worlds.gates.group.visible = false
   U.uPace.value.w = 0
   U.uRain.value = 0 // it eases, and the film would open with a second of rain
   film.rewind()
@@ -440,9 +546,14 @@ document.body.dataset.view = rig.view
 
 function save(on: boolean) {
   saver = on
-  quality.reset()
   press('saver', on ? 'on' : 'off')
-  resize()
+  regrade()
+}
+/** What the picture may cost has been changed by hand, or by pulling the plug. */
+function regrade() {
+  quality.use(LADDERS[PICTURE.get()], floor())
+  if (paused) fit()
+  else resize()
 }
 const SAVER = 'cruising.saver'
 function chooseSaver(on: boolean) {
@@ -881,18 +992,11 @@ for (const on of ['click', 'keydown']) addEventListener(on, () => audio.start())
 $('#resume').addEventListener('click', () => setPaused(false))
 $('#pause').addEventListener('click', () => setPaused(true))
 onPress('saver', (on) => chooseSaver(on === 'on'))
-// Sharp keeps every pixel it can and lets the frame rate fall; Smooth gives pixels up first. A slow computer cannot have both.
-const PICTURE = kept('cruising.picture', ['sharp', 'smooth'], 'sharp')
-const picked = (to: string) => {
-  press('picture', to)
-  quality.prefer(to === 'smooth' ? Infinity : SHARP)
-  quality.reset()
-  resize()
-}
-picked(PICTURE.get())
+press('picture', PICTURE.get())
 onPress('picture', (to) => {
   PICTURE.set(to as 'sharp' | 'smooth')
-  picked(to)
+  press('picture', to)
+  regrade()
 })
 $('#sound').addEventListener('click', () => {
   const off = audio.toggle()
@@ -1232,54 +1336,34 @@ let windowStart = 0
 /** Until then the page or a road is still arriving, and slow seconds say nothing about the computer. Judged by them, every drive began blurred. */
 let fair = 0
 
-/** The landing page's film, on a phone: when the page was last scrolled, how the film is running, and whether it has been given up. */
-let scrolled = 0
-let filmFrames = 0
-let filmSince = 0
-let slowFilm = 0
-let stills = false
-const STILLS = 'cruising.stills'
-function standStill() {
-  stills = true
-  document.body.classList.add('still')
-  try {
-    localStorage.setItem(STILLS, '1')
-  } catch {}
+/** When the screen last called, and the times between its calls: they tell how often it refreshes. */
+let called = 0
+const calls: number[] = []
+function listen(now: number) {
+  calls.push(now - called)
+  called = now
+  if (calls.length < 60) return
+  refresh = refreshOf(calls, refresh)
+  calls.length = 0
 }
-try {
-  if (localStorage.getItem(STILLS)) standStill()
-} catch {}
-addEventListener('scroll', () => (scrolled = performance.now()), { passive: true })
 
-/**
- * ?stats in the address shows what this device makes of the game: frames a second, the worst frame of the last second, the
- * size the picture is drawn at and the graphics chip. For somebody with a slow phone to send a picture of.
- */
-const stats = /[?&]stats\b/.test(location.search) ? document.body.appendChild(Object.assign(document.createElement('pre'), { id: 'stats' })) : null
 let worst = 0
-const chip = (() => {
-  try {
-    const gl = renderer.getContext()
-    const named = gl.getExtension('WEBGL_debug_renderer_info')
-    return named ? String(gl.getParameter(named.UNMASKED_RENDERER_WEBGL)) : 'chip not named'
-  } catch {
-    return 'chip not named'
-  }
-})()
 
 function frame(now: number) {
   requestAnimationFrame(frame)
-  // Nobody drives the landing page's film or the end screens, so on battery they run at film speed.
+  listen(now)
+  // Draw on the beat and only on the beat: every picture stands for the same length of time, which is what looks smooth.
+  const each = beat(quality.rung.quick)
+  if (now - last < each - refresh / 2) return
   const driving = state === 'race' || state === 'countdown'
-  if (saver && now - last < 1000 / (driving ? 60 : 30) - 4) return
   if (last) worst = Math.max(worst, now - last)
-  const real = Math.min((now - last) / 1000, 0.05)
+  const real = Math.min((now - last) / 1000, 0.07) // slower than that, and the game itself slows down
   last = now
   input.poll()
   if (building) {
     windowStart = now
-    fair = now + 4000
-    frames = 0
+    fair = now + 2500
+    frames = worst = 0 // what happens behind the curtain nobody sees
     quality.skip()
     return
   }
@@ -1296,16 +1380,20 @@ function frame(now: number) {
   }
   stale = false
 
-  // Judge speed over one-second windows, and only at the rate the game itself asks for.
+  // Once a second: were the beats kept?
   frames++
   if (now - windowStart > 1000) {
-    const fps = (frames * 1000) / (now - windowStart)
+    const kept = (frames * each) / (now - windowStart)
     if (stats) {
-      stats.textContent = `${fps.toFixed(0)} fps, worst frame ${worst.toFixed(0)} ms\n${view.width}x${view.height} drawn for a ${Math.round(innerWidth * devicePixelRatio)}x${Math.round(innerHeight * devicePixelRatio)} screen, level ${quality.level}\n${[phone && 'phone', saver && 'saver', stills && 'photos', state].filter(Boolean).join(', ')}\n${chip}`
+      const { quick, part } = quality.rung
+      stats.textContent = `${((frames * 1000) / (now - windowStart)).toFixed(0)} fps of ${(1000 / each).toFixed(0)}, worst frame ${worst.toFixed(0)} ms\n${quick ? 'quick' : 'calm'} beat, ${Math.round(part * 100)}% sharp, rung ${quality.level}, screen ${(1000 / refresh).toFixed(0)} Hz\n${view.width}x${view.height} drawn for ${Math.round(innerWidth * devicePixelRatio)}x${Math.round(innerHeight * devicePixelRatio)}\n${[phone && 'phone', weak ? 'weak chip' : strong ? 'strong chip' : 'chip unknown', saver && 'saver', stills && 'photos', state].filter(Boolean).join(', ')}\n${chip}`
       worst = 0
     }
-    if (now < fair || document.hidden || (saver && !driving)) quality.skip()
-    else if (quality.judge(fps)) resize()
+    if (now < fair || document.hidden) quality.skip()
+    else if (quality.judge(kept)) {
+      resize()
+      if (state === 'landing' && !quality.rung.quick) noFilm()
+    }
     frames = 0
     windowStart = now
   }
@@ -1313,21 +1401,8 @@ function frame(now: number) {
     show(real)
     // Most of the page covers the canvas. Draw only while a section shows it.
     const reel = stills ? null : landing.reel()
-    // A thumb moving the page comes before the film behind it.
-    if (!reel || paused || (phone && now - scrolled < 220)) {
-      filmFrames = 0
-      filmSince = now
-      return
-    }
+    if (!reel || paused) return
     roll(reel, real)
-    // A phone that cannot play the film shows the photographs instead, now and on its next visits.
-    filmFrames++
-    if (now - filmSince > 1500) {
-      slowFilm = now > fair - 5000 && (filmFrames * 1000) / (now - filmSince) < 17 ? slowFilm + 1 : 0 // any device: a laptop that old is as badly off
-      filmFrames = 0
-      filmSince = now
-      if (slowFilm >= 2) standStill()
-    }
     stale = Number(canvas.style.opacity) < 0.95 // don't stop halfway through a fade
   } else if (!paused) now < lit ? draw(0, real) : advance(real)
   else audio.update(car, 0, false, 0)
@@ -1357,7 +1432,8 @@ function hour() {
 /** Everything that follows from where the camera is. */
 function settle(real: number) {
   rig.camera.updateMatrixWorld()
-  worlds.follow(rig.camera.position, phone ? 850 : 1200)
+  // The weaker the computer, the nearer the scenery ends: every metre of it is triangles, drawn twice.
+  worlds.follow(rig.camera.position, quality.rung.part <= 0.6 ? 600 : weak ? 850 : 1200)
   daylight.set(hour(), real)
   daylight.follow(car.x, models[rideId].group.position.y, car.z, car.h)
   aimSky(rig.camera, sky)
@@ -1496,7 +1572,9 @@ function draw(dt: number, real = dt, keys = NONE) {
   rivals.forEach((r, i) => {
     const one = field[rideId]![i]
     one.update(r.v, state === 'countdown', dt, false)
-    one.group.visible = one.group.position.distanceTo(rig.camera.position) > 3.4 // never inside the lens
+    const off = one.group.position.distanceTo(rig.camera.position)
+    one.group.visible = off > 3.4 // never inside the lens
+    one.far?.(off > 15)
   })
   others.update(traffic.cars)
   if (ghost) {
@@ -1537,13 +1615,26 @@ function draw(dt: number, real = dt, keys = NONE) {
 }
 
 sign()
-// Compile shaders first, or the opening shot would stutter.
-roll('hero', 0)
-await warmUp()
-goToLanding()
-if (driveOf(location.hash)) route()
-document.body.classList.add('live')
-document.body.classList.remove('waiting')
+/** This computer turned out too slow for the film after all: photographs, now and on its next visits. */
+function noFilm() {
+  standStill()
+  store.set(STILLS, '1')
+}
+if (!stills) {
+  // Compile shaders first, or the opening shot would stutter.
+  roll('hero', 0)
+  await warmUp()
+  fit()
+  if (!quality.rung.quick) noFilm()
+}
+await goToLanding()
+if (driveOf(location.hash)) {
+  if (!pending) route() // the wait goes on until the road is there: see start()
+} else {
+  document.body.classList.add('live')
+  document.body.classList.remove('waiting', 'dark')
+  come(0)
+}
 for (const img of document.querySelectorAll<HTMLImageElement>('img[loading=lazy]')) img.loading = 'eager' // the 3D came first
 removeEventListener('hashchange', wait)
 requestAnimationFrame((now) => {

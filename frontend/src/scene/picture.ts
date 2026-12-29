@@ -22,11 +22,11 @@ const grading = {
   uniforms: {
     tScene: { value: null as THREE.Texture | null }, tGlow: { value: null as THREE.Texture | null },
     uSpeed: { value: 0 }, uBurn: { value: 0 }, uRing: { value: 1 }, uTint: { value: new THREE.Vector3(0.1, 0.3, 1) }, uTime: { value: 0 },
-    uCenter: { value: new THREE.Vector2(0.5, 0.42) }, uAspect: { value: 1 }, uTexel: { value: new THREE.Vector2(1, 1) },
+    uCenter: { value: new THREE.Vector2(0.5, 0.42) }, uGlow: { value: 1 }, uAspect: { value: 1 }, uTexel: { value: new THREE.Vector2(1, 1) },
   },
   vertexShader,
   fragmentShader: /* glsl */ `
-    varying vec2 vUv; uniform sampler2D tScene, tGlow; uniform float uSpeed, uTime, uAspect, uBurn, uRing; uniform vec2 uCenter, uTexel; uniform vec3 uTint;
+    varying vec2 vUv; uniform sampler2D tScene, tGlow; uniform float uSpeed, uTime, uAspect, uBurn, uRing, uGlow; uniform vec2 uCenter, uTexel; uniform vec3 uTint;
     #include <tonemapping_pars_fragment>
     float hash(vec2 p) { return fract(sin(dot(p, vec2(12.9898, 78.233))) * 43758.5453); }
     vec3 scene(vec2 p) { return clamp(texture2D(tScene, p).rgb, 0.0, 24.0); }
@@ -58,7 +58,7 @@ const grading = {
         vec3 low = min(c, min(min(n, s), min(e, w))), high = max(c, max(max(n, s), max(e, w)));
         c = clamp(c + (c - (n + s + e + w) * 0.25) * 0.9, low, high);
       }
-      c += texture2D(tGlow, at).rgb;
+      c += texture2D(tGlow, at).rgb * uGlow;
       c *= mix(1.0, 0.78, smoothstep(0.45, 1.3, r));
       float grey = dot(c, vec3(0.3, 0.59, 0.11));
       c = max(mix(vec3(grey), c, 1.17), 0.0);
@@ -84,8 +84,8 @@ const finishing = {
 /** The glow is worked out on about this many pixels whatever the screen, so it looks the same on all of them and stays cheap. */
 const GLOW = 1.2e6
 
-/** lite: a phone. Its screen is dense enough to go without the pass that smooths edges, and its glow is worked out on fewer pixels. */
-export function buildPicture(renderer: THREE.WebGLRenderer, lite = false) {
+/** dense: a phone's screen, which can go without the pass that smooths edges. weak: a chip that works the glow out on fewer pixels. */
+export function buildPicture(renderer: THREE.WebGLRenderer, dense = false, weak = dense) {
   const plain = { depthBuffer: false, generateMipmaps: false }
   // Only the scene is multisampled, and nobody reads its depth.
   const view = new THREE.WebGLRenderTarget(1, 1, { type: THREE.HalfFloatType, resolveDepthBuffer: false })
@@ -105,13 +105,14 @@ export function buildPicture(renderer: THREE.WebGLRenderer, lite = false) {
   const depthOnly = new THREE.MeshBasicMaterial({ colorWrite: false, polygonOffset: true, polygonOffsetFactor: 1, polygonOffsetUnits: 1 }) // a hair behind, so the real thing always wins
   const left: THREE.Object3D[] = []
   const scene3d = (scene: THREE.Scene, camera: THREE.Camera) => {
-    // Only what is plainly solid and stands where its vertices say: no glass, no leaves cut out of squares, no points or
+    // Only what is plainly solid and stands where its vertices say: not the cars, which are drawn first of all (renderOrder below 0) and
+    // hide what is behind them as well as this would, at half the price; no glass, no leaves cut out of squares, no points or
     // lines, and no shader of our own, which may move things.
     left.length = 0
     scene.traverseVisible((o) => {
       const m = (o as THREE.Mesh).material as THREE.Material | THREE.Material[] | undefined
       if (!m) return
-      const solid = (o as THREE.Mesh).isMesh && !Array.isArray(m) && !m.transparent && !m.alphaTest && !m.alphaToCoverage && m.depthWrite && m.depthTest && m.colorWrite && !(m as THREE.ShaderMaterial).isShaderMaterial
+      const solid = (o as THREE.Mesh).isMesh && o.renderOrder >= 0 && !Array.isArray(m) && !m.transparent && !m.alphaTest && !m.alphaToCoverage && m.depthWrite && m.depthTest && m.colorWrite && !(m as THREE.ShaderMaterial).isShaderMaterial
       if (!solid) left.push(o)
     })
     for (const o of left) o.visible = false
@@ -122,11 +123,14 @@ export function buildPicture(renderer: THREE.WebGLRenderer, lite = false) {
     scene.overrideMaterial = null
     renderer.shadowMap.autoUpdate = shadows
     for (const o of left) o.visible = true
+    scene.matrixWorldAutoUpdate = false // everything has just been put in its place
     const clears = renderer.autoClear
     renderer.autoClear = false
     renderer.render(scene, camera)
     renderer.autoClear = clears
+    scene.matrixWorldAutoUpdate = true
   }
+  let spared = false
   const quad = new FullScreenQuad()
   const pass = (material: THREE.Material, to: THREE.WebGLRenderTarget | null) => {
     quad.material = material
@@ -134,6 +138,11 @@ export function buildPicture(renderer: THREE.WebGLRenderer, lite = false) {
     quad.render(renderer)
   }
   return {
+    /** A computer at the end of its strength goes without the glow round the lights: it is a dozen small passes of its own. */
+    spare(on: boolean) {
+      spared = on
+      grade.uniforms.uGlow.value = on ? 0 : 1
+    },
     /** Where the scene is drawn. Shaders must be built for it, see warmUp() in main.ts. */
     view,
     /** Speed, nitro and the like, set every frame. */
@@ -141,9 +150,11 @@ export function buildPicture(renderer: THREE.WebGLRenderer, lite = false) {
     draw(scene: THREE.Scene, camera: THREE.Camera) {
       renderer.setRenderTarget(view)
       scene3d(scene, camera)
-      pass(shrink, less)
-      bloom.render(renderer, less, less, 0, false)
-      if (lite) pass(grade, null)
+      if (!spared) {
+        pass(shrink, less)
+        bloom.render(renderer, less, less, 0, false)
+      }
+      if (dense) pass(grade, null)
       else {
         pass(grade, graded)
         pass(finish, null)
@@ -154,7 +165,7 @@ export function buildPicture(renderer: THREE.WebGLRenderer, lite = false) {
       view.samples = samples
       view.setSize(w, h)
       graded.setSize(w, h)
-      const k = Math.min(1, Math.sqrt((lite ? 0.45e6 : GLOW) / (w * h)))
+      const k = Math.min(1, Math.sqrt((weak ? 0.3e6 : GLOW) / (w * h)))
       less.setSize(Math.round(w * k), Math.round(h * k))
       bloom.setSize(less.width, less.height)
       shrink.uniforms.uTexel.value.set(1 / less.width, 1 / less.height)

@@ -1,7 +1,7 @@
 import * as THREE from 'three'
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js'
 import { at, LENGTH, nearest, road, STEP } from '../game/track'
-import { castSun, covered, glowTexture, litByLamps, nightly, rng, room, stand, sweep, town, U, type Stretches } from './shared'
+import { castSun, covered, glowTexture, litByLamps, nightly, rng, room, simple, stand, sweep, town, U, type Stretches } from './shared'
 
 // Cheap smooth noise for shaping geometry; the shaders use the texture instead.
 const wave = (s: number, t: number) =>
@@ -99,7 +99,7 @@ function cliffDrop() {
 
 /** Dark mountains behind the road. Near the road the mesh dives under it, leaving the detailed cliff visible. */
 function hills(to: Stretches) {
-  const cell = 21
+  const cell = simple ? 30 : 21
   const near = 1360 // how far inland they go
   let x0 = Infinity
   let x1 = -Infinity
