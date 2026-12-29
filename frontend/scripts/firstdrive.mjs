@@ -16,6 +16,7 @@ const check = (what, ok, saw) => {
 for (const [name, options, leaning] of [['phone with buttons', phone], ['phone that tilts', phone, true], ['laptop', { viewport: { width: 1280, height: 720 } }]].filter(([name]) => name.includes(process.argv[3] ?? ''))) {
   const page = await (await browser.newContext(options)).newPage()
   page.on('pageerror', (e) => check(name, false, e.message))
+  await page.route(/cloudflareinsights/, (r) => r.abort()) // on the live site this is no visit
   if (leaning)
     await page.addInitScript(() => {
       DeviceOrientationEvent.requestPermission = async () => 'granted' // Chrome asks now too, as an iPhone does
