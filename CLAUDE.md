@@ -52,7 +52,10 @@ No React on purpose: the UI is one page and a few overlays, and what changes doe
 - **The rides and the traffic** are `src/assets/{car,bike,helmet,sedan,suv,van,truck}.glb`, made from the originals by
   `scripts/models/prepare.mjs`, which slims them, takes the branding off and names every material by its finish (`paint`, `glass`, `rubber`…). `load.ts` reads
   them, and `car-model.ts` and `bike-model.ts` add our own materials, lamps and moving parts. The page is up before they
-  arrive; `main.ts` awaits them, `#wait` shows if a ride is chosen early, `.lost` if they never come.
+  arrive; `main.ts` awaits them, `.lost` shows if they never come.
+- **While a ride is on its way `#wait` shows** (`brief()` in `main.ts`): a photograph the page already has, what the drive is about, and how to drive it, with the player's own keys (`[data-keys]`,
+  drawn in `ui/binds.ts`) or the thumbs' buttons. A tester (2026-12-29) had met a black screen there. Before the very first drive it comes up at once, with no black in between, and stays until Drive or the gas key is pressed (`read()`, tip `brief`), or a fast computer
+  would show it for a blink; after that it goes as soon as the road is ready, and shows only where that takes more than 0.6 s. Nothing in it may wait for the 3D, and what moves there moves by `transform` alone, so that it runs while the game is busy.
 - **The engines** are loops at five pitches per ride, cut from recordings by `scripts/engines.ts`, which also writes
   `src/ui/engines.ts`. `audio.ts` crossfades the two nearest and bends them to the revs. `ride.note` in `rides.ts` is the
   pitch range. `ui/tracks.ts` lists the songs.
@@ -117,6 +120,7 @@ No React on purpose: the UI is one page and a few overlays, and what changes doe
   speed, gear and revs as one block bottom right (`.speed`). From the driver's seat that block is hidden, since the dashboard shows the same, and the nitro moves out of the steering wheel's way. On a phone the block is
   top left with the nitro under it, and your place is under the clock.
 - **Settings are rows of plates** (`.choice`): every value in sight, the one in force marked by `press(what, value)` in `hud.ts`; `onPress(what, act)` in `main.ts` wires all buttons marked `data-<what>`, wherever they are.
+  Those on the landing page are kept and shown at the top of `main.ts`, before `await wanted`; further down stands only what each does to the road.
 - **What the road says** has three lines under the clock, placed by `--say`, which keeps clear of the clock's own block: the cheer (`#call`), what is going on, counting up (`#live`), and advice (`#tip`). Tips (`ui/tips.ts`, `advise()` in
   `main.ts`) appear when they are of use, and never again once the thing has been done (`cruising.tips`). `data-hint` on the body makes the touch button they are about pulse.
 - **Rivals can be told apart**: each has a livery (`paint`, `mark` in `traffic.ts`), its name on the plate and over the roof for the next two ahead, and an arrow at the bottom for one close behind
@@ -127,6 +131,8 @@ No React on purpose: the UI is one page and a few overlays, and what changes doe
   buttons, so a thumb can slide from one to the next. `--key` is the buttons' height; the song, the map and the lean gauge
   are placed from it. Under 480px wide or 520px high the brake sits above the drift, or it would cover the ride. Android goes
   full screen for a drive, since its bars take a third of the height sideways; an iPhone has no such thing to ask for.
+- **The hands decide which it is** (`input.ts`): a finger on the road brings `body.touch`, a driving key takes it away. On a laptop with a touch screen one tap anywhere once brought it for good, and
+  its automatic gas drove on under the keys: a tester reported that the car would not stop, not even in reverse. Playwright's `hasTouch` makes the whole device a phone; to try such a laptop send raw touches over CDP without it.
 - **Tilt steering, phones only** (`ui/tilt.ts`): the angle of the line between the two hands steers, so sitting up or lying back
   makes no difference. It is on by default for a phone and the pause menu switches it (`cruising.tilt`). `body.tilt` hides the arrows,
   and only once the sensor has answered; a phone that never answers keeps its buttons. Browsers give the sensor to secure (https) pages
@@ -234,7 +240,7 @@ In dev, `window.game` gives the car, race and camera; `game.put(2700, 40)` drops
     (`cost(true)`) whether there is room for the rung above, for a try that fails is seen. Try a change to these rules in `quality.test.ts`, not by eye: another program on the laptop is enough to spoil a measurement.
   - **Safari's clock is ragged** on a busy phone and passed for a screen of 77 a second where there are 60, so no number of frames was enough and the picture went soft for nothing (`refreshOf()`).
   - **No 3D on the landing page without a reason** (`want` in `main.ts`): a drive chosen, a ride painted, or a `strong` chip, whose film is made once the page has loaded. Everyone
-    else has photographs (`body.still`, `cruising.stills`). Long pieces of work are divided by `await breathe()`. While a road is being built `building` is true, and nothing may be drawn or driven.
+    else has photographs (`body.still`, `cruising.stills`). So whatever can be pressed on that page has to be wired above `await wanted`: the day this came in, 21 settings there did nothing until a drive was chosen. Long pieces of work are divided by `await breathe()`. While a road is being built `building` is true, and nothing may be drawn or driven.
   - **A `weak` chip** (by name: a phone, Intel, Iris, Radeon(TM), Mali, Adreno...) has no cast shadows, 850 m of scenery, coarser hills and simpler light (`simple` and `SIMPLE` in `shared.ts`:
     one cheap highlight for each lamp, no drifting cloud shadows, no bumps in the road; about a quarter less work in the night town). Lacquered paint keeps the exact light. Rivals beyond 15 m have a body of 26,000
     triangles instead of 141,000 (`far()` and `thin()`). Side by side with the full picture it is hard to tell.
@@ -267,7 +273,8 @@ straight. Back arrow means reverse." So each control does one thing, on the car 
 - **Keys**: Up gas, Down reverse (it slows to a stop first), Left and Right, Space brake, Shift nitro, X drift (on the bike without
   steering, a wheelie). WASD too, with J drift and K nitro for the other hand; the key bar shows the letters of whoever drives that way (`body.wasd`).
   Backspace turns round, only when facing the wrong way. Gamepad: triggers gas and brake, left shoulder or D-pad down reverse, A nitro, X, B or right shoulder drift.
-- **The brake** only slows, holds at zero, on a slope as well, and never starts a slide or backs up.
+- **The brake** only slows, holds at zero, on a slope as well, and never starts a slide or backs up. Braking or backing ends a slide at once: a sliding tyre brakes at a fifth.
+- **Let go and it stops** (`DRAGS.engine`, `DRAGS.back`): from 100 km/h in 4.5 s and 62 m, from full reverse in 0.9 s. With a real engine's braking it rolled for 10 s, and players said that it would not stop.
 - **No key: straight on, and a bend pushes it wide.** On a straight it lines itself up with the road. In a bend its weight stays in the bend and it runs
   towards the outer rail, faster the more of its grip the bend needs (`HANDS.wide`), so nobody gets round without steering. Going dead
   straight instead was tried and felt unbalanced: at 275 km/h the road turned away from under it in under a second, people jabbed at the keys, the bike
@@ -345,7 +352,7 @@ the clock but not win, a timid one runs out of time.
 - **Check a phone at 360 x 640, 667 x 331 and 800 x 280 too.** Browsers' bars leave far less than the phone's own size. In real
   iPhone Safari: `xcrun simctl openurl <device> http://localhost:5174`, one simulator at a time, or this Mac chokes and
   WebGL fails with "3D graphics switched off".
-- **Our browser tests meet the form.** Set `localStorage['cruising.driver'] = '"skipped"'` before the page loads.
+- **Browser tests meet the page before a first drive.** Set `localStorage['cruising.tips'] = '{"brief":1}'` before the page loads. While it waits, `body[data-state]` still says `landing`; ask for the classes `waiting` and `ready`.
 - **Don't slim the car's outer skin.** Below 80% of its triangles the window and sill edges turn jagged. Slim the cabin
   and wheels instead.
 - **Glossy paint blows out to white** under the environment's moon and the lamps. `litByLamps()` caps the lamp shine on

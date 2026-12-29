@@ -108,8 +108,11 @@ const REVERSE = 9
 export const HANDS = { quick: 11, slow: 8, back: 3, off: 2.5, loose: 3.5, lane: 12.5, across: 7.8, tuck: 3.5, inside: 1.3, wide: 10, settle: 0.5, soft: 0.9, ahead: 0.14, aim: 5, weight: 15, damp: 1.6, flick: 3.4 }
 /** Sideways pull at which the bike leans 45 degrees, m/s². */
 export const LEANS = 30
-/** Tyres, brakes and air, m/s²: rolling, engine braking, what turning at the limit costs, and stability control's hardest. */
-const DRAGS = { roll: 0.6, engine: 1.6, scrub: 4, stability: 19 }
+/**
+ * Tyres, brakes and air, m/s²: rolling, engine braking, the same in reverse, what turning at the limit costs, and stability control's hardest.
+ * A real engine brakes by 1.6, and with that it rolled on for 17 seconds after the gas was let go; players said that it would not stop.
+ */
+const DRAGS = { roll: 0.6, engine: 5, back: 9, scrub: 4, stability: 19 }
 /** Nitro used per second, plain and perfect, and earned per second. */
 const USE = [0, 0.26, 0.3]
 const EARN = { idle: 0.012, drift: 0.24, air: 0.3, wheelie: 0.17, draft: 0.14 }
@@ -256,7 +259,8 @@ export function stepVehicle(v: Vehicle, input: Input, dt: number) {
 
   // ---- Slides ----
   const flying = v.air > 0.1
-  if (!v.drift && down && !flying && input.drift && Math.abs(input.steer) > 0.3 && u > 18) {
+  const stopping = input.brake > 0.5 || backing // brake means brake: a sliding tyre hardly does
+  if (!v.drift && down && !flying && !stopping && input.drift && Math.abs(input.steer) > 0.3 && u > 18) {
     v.drift = Math.sign(input.steer)
     v.slid = v.away = 0
   }
@@ -265,9 +269,9 @@ export function stepVehicle(v: Vehicle, input: Input, dt: number) {
     v.slid += u * dt
     const against = input.steer * v.drift < -0.4
     v.away = against || (Math.abs(input.steer) < 0.3 && !input.drift) ? v.away + dt : 0
-    if (v.away > (against ? 0.16 : 0.32) || u < 14 || flying) {
+    if (v.away > (against ? 0.16 : 0.32) || u < 14 || flying || stopping) {
       if (v.slid > 30) v.news.push({ what: 'drift', much: v.slid })
-      if (v.slid > 90 && !flying) u += 2.5 // the tyres bite and fling it out of the bend
+      if (v.slid > 90 && !flying && !stopping) u += 2.5 // the tyres bite and fling it out of the bend
       v.drift = 0
     }
   }
@@ -303,7 +307,7 @@ export function stepVehicle(v: Vehicle, input: Input, dt: number) {
   // The engine pushes with what grip the turning leaves over; the air pushes back with the square of the speed.
   const used = v.drift ? 0.6 : clamp(Math.abs(v.yaw * u) / grip(ride, u), 0, 1)
   const air = drag(ride) * u * u * (1 - 0.35 * v.draft) * (1 + 0.8 * v.wing * v.pedal)
-  let push = v.gas * Math.min(ride.launch, ride.power / pace) * Math.sqrt(1 - 0.8 * used * used) * (v.shift ? 0.3 : 1) - Math.sign(u) * (air + DRAGS.roll + (1 - v.gas) * DRAGS.engine)
+  let push = v.gas * Math.min(ride.launch, ride.power / pace) * Math.sqrt(1 - 0.8 * used * used) * (v.shift ? 0.3 : 1) - Math.sign(u) * (air + DRAGS.roll + (1 - v.gas) * (u < 0 ? DRAGS.back : DRAGS.engine))
   if (v.boost) push += ride.kick * (v.boost > 1 ? 1.4 : 1) * Math.max(1 - (u / ride.boostSpeed) ** 3, 0)
   // Turning costs speed. Too fast for the bend, and stability control brakes until the tyres hold again, sliding or not.
   push -= v.drift ? 0.6 + 5 * Math.min(Math.abs(v.slip), 0.7) ** 2 : u > 12 ? DRAGS.scrub * used ** 3 : 0

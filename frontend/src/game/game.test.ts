@@ -143,6 +143,24 @@ test('nothing the driver does on the keys leaves the road or beats the top speed
   }
 })
 
+test('it stops: gas or reverse let go it rolls to rest, and the brake ends a slide', () => {
+  for (const ride of [RIDES.car, RIDES.bike]) {
+    /** Seconds until it stands. */
+    const rest = (v: Vehicle, keys: Partial<Input> = {}) => {
+      let t = 0
+      for (; Math.abs(v.speed) > 0.01 && t < 60; t += 1 / 120) stepVehicle(v, { ...idle, ...keys }, 1 / 120)
+      return t
+    }
+    expect(rest(newVehicle(900, 2.1, ride, 100 / 3.6))).toBeLessThan(6)
+    expect(rest(newVehicle(900, 2.1, ride, -9))).toBeLessThan(1.5)
+    const v = newVehicle(900, 2.1, ride, 45)
+    const sliding = { steer: 1, drift: true }
+    for (let i = 0; i < 60; i++) stepVehicle(v, { ...idle, ...sliding, throttle: 1 }, 1 / 120)
+    expect(v.drift).not.toBe(0)
+    expect(rest(v, { ...sliding, brake: 1 })).toBeLessThan(4)
+  }
+})
+
 test('a gate adds ten seconds once', () => {
   const race = newRace()
   expect(tickRace(race, road.gates[0], 1)).toBe(true)

@@ -22,11 +22,12 @@ export const store = {
   },
 }
 
-/** A choice out of a few, kept under a name: whatever was stored last, if it is still one of them. */
+/** A choice out of a few, kept under a name: whatever was stored last, if it is still one of them. Where nothing may be stored it holds for this visit. */
 export function kept<T extends string>(key: string, among: readonly T[], or: T) {
+  let now = among.find((x) => x === store.get(key)) ?? or
   return {
-    get: () => among.find((x) => x === store.get(key)) ?? or,
-    set: (to: T) => store.set(key, to),
+    get: () => now,
+    set: (to: T) => store.set(key, (now = to)),
   }
 }
 

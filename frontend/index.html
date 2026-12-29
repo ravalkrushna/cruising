@@ -310,7 +310,32 @@
       </footer>
     </div>
 
-    <p id="wait" role="status">Bringing your ride round<i aria-hidden="true"></i></p>
+    <!-- While a ride is on its way: the road it goes to, and how to drive. See brief() in main.ts. -->
+    <section id="wait" aria-labelledby="wait-name">
+      <img alt="" sizes="100vw" />
+      <h2 id="wait-name"></h2>
+      <p id="wait-says"></p>
+      <ul class="by-keys">
+        <li><b>Gas</b><i data-keys="gas"></i><p>Let go, and you roll to a stop.</p></li>
+        <li><b>Brake</b><i data-keys="brake"></i><p>Hold it to stop right there.</p></li>
+        <li><b>Reverse</b><i data-keys="reverse"></i><p>Slows you down, then backs up.</p></li>
+        <li><b>Steer</b><i data-keys="left right"></i><p>Tap for a little, hold for more.</p></li>
+        <li><b><span class="for-car">Drift</span><span class="for-bike">Slide</span></b><i data-keys="drift"></i><p><span class="for-car">Hold it while you steer, and you slide.</span><span class="for-bike">Hold it while you steer. Going straight, it lifts the front wheel.</span></p></li>
+        <li><b>Nitro</b><i data-keys="nitro"></i><p>Burns the blue bar for speed. Drifts and jumps fill it.</p></li>
+      </ul>
+      <ul class="by-touch">
+        <li><b>Gas</b><i><span class="thumb">Auto</span></i><p>It sets off by itself. You just steer.</p></li>
+        <li><b>Steer</b><i><span class="thumb"><svg viewBox="0 0 24 24"><path d="m14.5 5-7 7 7 7" /></svg></span><span class="thumb"><svg viewBox="0 0 24 24"><path d="m9.5 5 7 7-7 7" /></svg></span></i><p>Tap for a little, hold for more.</p></li>
+        <li><b>Stop</b><i><span class="thumb">Brake</span></i><p>Hold it to stop. Then Reverse and Go appear.</p></li>
+        <li><b><span class="for-car">Drift</span><span class="for-bike">Slide</span></b><i><span class="thumb"><span class="for-car">Drift</span><span class="for-bike">Slide</span></span></i><p><span class="for-car">Hold it while you steer, and you slide.</span><span class="for-bike">Hold it while you steer. Going straight, it lifts the front wheel.</span></p></li>
+        <li><b>Nitro</b><i><span class="thumb blue">Nitro</span></i><p>Burns the blue bar for speed. Drifts and jumps fill it.</p></li>
+        <li class="tilts"><b>Tilt</b><i><span class="thumb"><svg viewBox="0 0 24 24"><rect x="2.5" y="7" width="19" height="10" rx="2.4" /></svg></span></i><p>Pause to turn tilt steering on or off.</p></li>
+      </ul>
+      <div class="coming">
+        <p role="status">Bringing your ride round<i aria-hidden="true"></i></p>
+        <button id="drive" class="main" type="button">Drive</button>
+      </div>
+    </section>
     <p class="sorry lost" role="alert">The rides didn’t arrive. Check your connection, then reload the page.</p>
     <p class="sorry soft" role="status">This browser is drawing without your graphics chip, so the game will be slow. Turn on “Use graphics acceleration” in the browser’s settings, then restart it.</p>
     <p class="sorry flat" role="alert">Cruising needs 3D graphics, and this browser has them switched off. Turn on hardware acceleration in its settings, or open the game in another browser.</p>

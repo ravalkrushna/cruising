@@ -9,13 +9,13 @@ import suvUrl from './assets/suv.glb?url'
 import truckUrl from './assets/truck.glb?url'
 import vanUrl from './assets/van.glb?url'
 import { autopilot, paceAt, paceNotes } from './game/autopilot'
-import { CAREER, daily, dayOf, driveOf, hashOf, KINDS, same, scoreOf, scoreText, type Event, type Kind, type Result } from './game/event'
+import { CAREER, daily, dayOf, driveOf, hashOf, KINDS, same, scoreOf, scoreText, type Drive, type Event, type Kind, type Result } from './game/event'
 import { cameBy, haunt, newGhost, newRecorder, pack, record, unpack, type Ghost } from './game/ghost'
 import { clockText, newRace, newTrip, tickRace } from './game/race'
 import { PAINTS, type Coat } from './game/paints'
 import { RIDES, type RideId } from './game/rides'
 import { tuned, type Style } from './game/styles'
-import { baseOf, courseOf, COURSES, RACES, wayOf, type CourseId, type CruiseId } from './game/route'
+import { baseOf, courseOf, COURSES, CRUISES, RACES, wayOf, type CourseId, type CruiseId } from './game/route'
 import { backwards, countStars, GOALS, newFeats, note, starsFor, toGo } from './game/score'
 import { at, LENGTH, place, road } from './game/track'
 import { clearLane, CROWDS, layCells, LEVELS, newRivals, newTraffic, pickUp, placeOf, stepRivals, type Crowd, type Level, type Rival } from './game/traffic'
@@ -72,12 +72,77 @@ const come = (share: number) => $('#wait').style.setProperty('--come', (came = s
 let painted: (id: RideId, coat: Coat) => void = () => want() // until there is something to paint
 let styled: (id: RideId, style: Style) => void = () => want()
 const landing = buildLanding((id, coat) => painted(id, coat), () => sign(), (id, style) => styled(id, style))
+buildBinds()
+
+// ---- What can be set on the landing page ------------------------------------------------
+// Kept and shown here, because the page is there long before any 3D is. What each does to the road stands further down, and starts from what was kept.
+
+const LEVEL = kept('cruising.rivals', Object.keys(LEVELS) as Level[], 'normal')
+/** The light a race is driven in, if not its own: the hours of the day (weather.ts) at its start and at its finish, null for night. */
+const LIGHTS: Record<string, [number, number] | null | undefined> = { built: undefined, sunrise: [205, 262], day: [330, 392], sunset: [458, 516], night: null }
+const LIGHT = kept('cruising.light', Object.keys(LIGHTS), 'built')
+/** A relaxed clock still counts, but never ends the race: for whoever would rather finish than be hurried. */
+const CLOCK = kept('cruising.clock', ['racing', 'relaxed'], 'racing')
+/** The hours an endless drive can set out at, as seconds into its day (weather.ts). */
+const HOURS = { night: 0, sunrise: 212, day: 340, sunset: 468 }
+const HOUR = kept('cruising.hour', Object.keys(HOURS) as (keyof typeof HOURS)[], 'night')
+const SKY = kept('cruising.weather', ['auto', 'dry', 'rain'], 'auto')
+const CROWD = kept('cruising.traffic', Object.keys(CROWDS) as Crowd[], 'off')
+/** Has every button marked data-<what> do its thing with the value it carries. */
+function onPress(what: string, act: (value: string) => void) {
+  for (const b of document.querySelectorAll<HTMLElement>(`[data-${what}]`)) b.addEventListener('click', () => act(b.dataset[what]!))
+}
+for (const [what, { get, set }] of Object.entries({ level: LEVEL, light: LIGHT, clock: CLOCK, hour: HOUR, sky: SKY, crowd: CROWD })) {
+  press(what, get())
+  onPress(what, (to) => {
+    set(to as never)
+    press(what, to)
+  })
+}
+
 // A ride chosen before everything has arrived starts as soon as it has; until then, say so.
 const wait = () => {
-  const chosen = !!driveOf(location.hash)
-  for (const c of ['waiting', 'dark']) document.body.classList.toggle(c, chosen)
-  if (chosen) want()
+  const chosen = driveOf(location.hash)
+  for (const c of ['waiting', 'dark']) document.body.classList.toggle(c, !!chosen)
+  if (!chosen) return
+  brief(chosen)
+  want()
 }
+/** What shows while a ride is on its way: a photograph of the road, what counts there, and how to drive (the keys are drawn in ui/binds.ts). */
+function brief({ ride, event, cruise }: Drive) {
+  document.body.dataset.ride = ride
+  document.body.classList.remove('ready')
+  document.body.classList.toggle('first', isNew('brief'))
+  $('#wait-name').textContent = event ? COURSES[event.course].name : CRUISES[cruise].name
+  $('#wait-says').textContent = event ? KINDS[event.kind].brief : `${CRUISES[cruise].says} No clock, no finish line.`
+  // The page has the pictures already. A road's shows one of the two rides; for the other there is the ride's own.
+  const road = event?.course.split('-')[0]
+  const theirs = road && (road === 'storm' || road === 'express') === (ride === 'bike')
+  const { src, srcset } = $<HTMLImageElement>(`#landing img[src*="${theirs ? `race-${road}` : `ride-${ride}`}"]`)
+  Object.assign($('#wait img'), { srcset, src })
+}
+/** The first time, that page stays until they say so: on a fast computer it was gone before anybody could read it. The key for the gas will do as well. */
+const read = () => new Promise<void>((go) => {
+  const over = new AbortController()
+  const { signal } = over
+  const done = () => {
+    over.abort()
+    go()
+  }
+  const drive = () => {
+    learnt('brief')
+    done()
+  }
+  document.body.classList.add('ready')
+  $('#drive').focus({ preventScroll: true })
+  $('#drive').addEventListener('click', drive, { signal })
+  addEventListener('hashchange', done, { signal }) // they went back
+  addEventListener('keydown', (e) => {
+    const gas = boundTo(e.code)?.control === 'gas'
+    if (gas || e.repeat) e.preventDefault() // the key that chose the ride may still be down
+    if (gas && !e.repeat) drive()
+  }, { signal })
+})
 wait()
 addEventListener('hashchange', wait)
 
@@ -449,6 +514,8 @@ function start(id: RideId, event: Event | null, on: CruiseId = cruise) {
   setPaused(false)
   // Held sideways, an Android browser's own bars take a third of the height. (An iPhone has no such thing to ask for.)
   if (/Android/.test(navigator.userAgent)) document.documentElement.requestFullscreen?.({ navigationUI: 'hide' }).catch(() => {})
+  brief({ ride: id, event, cruise: on })
+  if (isNew('brief')) document.body.classList.add('waiting') // straight over to that page: on a fast computer half a second of black came before it
   cut(async () => {
     document.body.classList.add('waiting')
     keepLongest(rideId, trip)
@@ -489,6 +556,8 @@ function start(id: RideId, event: Event | null, on: CruiseId = cruise) {
     await warmUp()
     draw(0) // only what is really in sight, to judge by
     fit()
+    come(1)
+    if (isNew('brief')) await read()
     building = false
     come(0)
     document.body.classList.remove('waiting')
@@ -526,7 +595,11 @@ async function goToLanding() {
 function route() {
   const drive = driveOf(location.hash)
   if (drive) start(drive.ride, drive.event, drive.cruise)
-  else if (state !== 'landing') cut(goToLanding)
+  else if (state !== 'landing' || pending)
+    cut(async () => {
+      await goToLanding()
+      document.body.classList.remove('waiting') // the drive that put it up may never have begun
+    })
 }
 addEventListener('hashchange', route)
 
@@ -593,10 +666,6 @@ try {
   const kept = localStorage.getItem(HANDLING)
   if (kept && kept in FEEL) handle(kept as typeof feel)
 } catch {} // private windows may refuse
-/** Has every button marked data-<what> do its thing with the value it carries. */
-function onPress(what: string, act: (value: string) => void) {
-  for (const b of document.querySelectorAll<HTMLElement>(`[data-${what}]`)) b.addEventListener('click', () => act(b.dataset[what]!))
-}
 onPress('feel', (how) => {
   handle(how as typeof feel)
   try {
@@ -606,51 +675,26 @@ onPress('feel', (how) => {
 
 // ---- How hard the rivals make it, and what an endless drive starts with ---------------------------------------
 
-const LEVEL = kept('cruising.rivals', Object.keys(LEVELS) as Level[], 'normal')
 let level = LEVEL.get()
-press('level', level)
-onPress('level', (to) => {
-  level = to as Level
-  LEVEL.set(level)
-  press('level', level)
-})
+onPress('level', (to) => (level = to as Level))
 
-/** The light a race is driven in, if not its own: the hours of the day (weather.ts) at its start and at its finish, null for night. */
-const LIGHTS: Record<string, [number, number] | null | undefined> = { built: undefined, sunrise: [205, 262], day: [330, 392], sunset: [458, 516], night: null }
-const LIGHT = kept('cruising.light', Object.keys(LIGHTS), 'built')
 let light = LIGHT.get()
-press('light', light)
 onPress('light', (to) => {
   light = to
-  LIGHT.set(to)
-  press('light', to)
   if (mode === 'timed' && state !== 'landing') daylight.set(hour(), 9)
   stale = true
 })
-/** A relaxed clock still counts, but never ends the race: for whoever would rather finish than be hurried. */
-const CLOCK = kept('cruising.clock', ['racing', 'relaxed'], 'racing')
 let relaxed = CLOCK.get() === 'relaxed'
-press('clock', CLOCK.get())
 document.body.classList.toggle('relaxed', relaxed)
 onPress('clock', (to) => {
   relaxed = to === 'relaxed'
   document.body.classList.toggle('relaxed', relaxed)
-  CLOCK.set(relaxed ? 'relaxed' : 'racing')
-  press('clock', to)
 })
 
-/** The hours an endless drive can set out at, as seconds into its day (weather.ts). */
-const HOURS = { night: 0, sunrise: 212, day: 340, sunset: 468 }
-const HOUR = kept('cruising.hour', Object.keys(HOURS) as (keyof typeof HOURS)[], 'night')
-const SKY = kept('cruising.weather', ['auto', 'dry', 'rain'], 'auto')
 /** How far the endless drive's clock is ahead of the time driven, and what the weather may do. */
 let ahead = 0
 let weather = SKY.get()
-press('hour', HOUR.get())
-press('sky', weather)
 onPress('hour', (to) => {
-  HOUR.set(to as keyof typeof HOURS)
-  press('hour', to)
   // On the road it becomes that hour at once.
   if (mode === 'endless' && state !== 'landing') {
     ahead = HOURS[to as keyof typeof HOURS] - trip.seconds
@@ -660,8 +704,6 @@ onPress('hour', (to) => {
 })
 onPress('sky', (to) => {
   weather = to as typeof weather
-  SKY.set(weather)
-  press('sky', weather)
   stale = true
 })
 
@@ -684,8 +726,7 @@ onPress('radio', (to) => {
 
 // ---- Everyday traffic, for whoever wants it --------------------------------------------------------
 
-const CROWD = 'cruising.traffic'
-let crowd: Crowd = 'off'
+let crowd = CROWD.get()
 let coming: Promise<void> | null = null
 let here = false // its cars have arrived
 /** Fetched the first time it is wanted. Without a connection the road simply stays open. */
@@ -698,20 +739,8 @@ const bringTraffic = () =>
   }, () => {
     coming = null
   }))
-function choose(how: Crowd) {
-  crowd = how
-  press('crowd', how)
-}
-choose('off')
-try {
-  const kept = localStorage.getItem(CROWD)
-  if (kept && kept in CROWDS) choose(kept as Crowd)
-} catch {} // private windows may refuse
 onPress('crowd', (how) => {
-  choose(how as Crowd)
-  try {
-    localStorage.setItem(CROWD, how)
-  } catch {}
+  crowd = how as Crowd
   if (crowd === 'off') traffic.cars.length = 0
   else if (!here)
     void bringTraffic().then(() => {
@@ -1027,7 +1056,6 @@ onPress('roar', (to) => {
   press('roar', to)
   mix()
 })
-buildBinds()
 
 // Their own songs: played from their files, sent nowhere, and forgotten when the page closes.
 const pick = $<HTMLInputElement>('#pick')

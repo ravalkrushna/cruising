@@ -97,6 +97,10 @@ export function buildInput(touchArea: HTMLElement, racing: () => boolean, press:
     e.preventDefault()
     keys.add(e.code)
     if (!e.repeat) taps.add(to.control)
+    if (document.body.classList.contains('touch')) {
+      document.body.classList.remove('touch')
+      park(false)
+    }
     // Which hand steers: the one on the letters leaves the other free, and the keys on screen follow.
     if (to.control === 'left' || to.control === 'right' || to.control === 'gas') document.body.classList.toggle('wasd', to.hand === 1)
     paint()
@@ -137,7 +141,11 @@ export function buildInput(touchArea: HTMLElement, racing: () => boolean, press:
   addEventListener('pointerup', lift)
   addEventListener('pointercancel', lift)
   touchArea.addEventListener('contextmenu', (e) => e.preventDefault())
-  addEventListener('touchstart', () => document.body.classList.add('touch'), { once: true, passive: true })
+  // The hands decide: a finger on the road gets the pads and an automatic gas, a driving key takes both away again. On a laptop whose screen
+  // can be touched, one tap anywhere used to leave the gas on for good, and the car could not be made to stop, not even in reverse.
+  addEventListener('touchstart', (e) => {
+    if (racing() && e.target instanceof HTMLCanvasElement) document.body.classList.add('touch')
+  }, { passive: true })
 
   /**
    * A phone's gas is automatic, so a full stop has to be kept: once braked to a standstill it stays there, and Drift and

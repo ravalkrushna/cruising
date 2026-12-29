@@ -37,6 +37,19 @@ export function buildBinds() {
       })
       return row
     }))
+    // The page that shows while a ride is on its way: every key for each thing, hand by hand.
+    for (const box of document.querySelectorAll<HTMLElement>('[data-keys]')) {
+      const controls = box.dataset.keys!.split(' ') as Bindable[]
+      box.replaceChildren(...[0, 1].map((hand) => controls.map((c) => binds[c][hand]).filter(Boolean)).filter((codes) => codes.length).map((codes) => {
+        const span = document.createElement('span')
+        for (const code of codes) {
+          const kbd = span.appendChild(document.createElement('kbd'))
+          if (ARROWS[code]) kbd.innerHTML = `<svg viewBox="0 0 24 24" role="img" aria-label="${keyLabel(code)}"><path d="${ARROWS[code]}" /></svg>`
+          else kbd.textContent = keyLabel(code)
+        }
+        return span
+      }))
+    }
     // The bar on the road: each control's two keys, of which CSS shows the hand that is driving.
     for (const kbd of document.querySelectorAll<HTMLElement>('#keys kbd[data-control]')) {
       const [first, second] = binds[kbd.dataset.control as Bindable]
